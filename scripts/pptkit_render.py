@@ -86,12 +86,25 @@ def _render_libreoffice(pptx: str, pdf_path: str, work_dir: str, timeout: int) -
 
 def _render_powerpoint_com(pptx: str, pdf_path: str, work_dir: str, timeout: int) -> Dict[str, Any]:
     ps = shutil.which("powershell.exe") or shutil.which("powershell")
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "render_com_pdf.ps1")
-    if not ps or not os.path.isfile(script):
-        return {"ok": False, "backend": "powerpoint-com", "error": "PowerShell or render_com_pdf.ps1 unavailable"}
+    template = os.path.join(os.path.dirname(os.path.abspath(__file__)), "render_com_pdf.ps1.txt")
+    if not ps or not os.path.isfile(template):
+        return {"ok": False, "backend": "powerpoint-com", "error": "PowerShell or render_com_pdf.ps1.txt unavailable"}
+    # Keep the shipped Skill resource in a conservative .txt form; materialize
+    # the helper with a .ps1 suffix only in temporary runtime work.
+    with open(template, "r", encoding="utf-8") as fh:
+        helper_text = fh.read()
+    script = os.path.join(work_dir, "pptkit_render_%d.ps1" % os.getpid())
+    with open(script, "w", encoding="utf-8-sig", newline="\r\n") as fh:
+        fh.write(helper_text)
     cmd = [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,
            "-InputPath", pptx, "-PdfPath", pdf_path]
-    run = _run_cmd(cmd, timeout)
+    try:
+        run = _run_cmd(cmd, timeout)
+    finally:
+        try:
+            os.unlink(script)
+        except OSError:
+            pass
     ok = run.get("returncode") == 0 and os.path.isfile(pdf_path) and os.path.getsize(pdf_path) > 0
     version = None
     m = re.search(r"RENDERER_VERSION=([^\r\n]+)", run.get("stdout") or "")

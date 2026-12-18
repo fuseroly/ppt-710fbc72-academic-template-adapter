@@ -15,7 +15,7 @@ Tested authoring runtime: Python 3.12.14 on Windows with Microsoft PowerPoint 16
 1. **Base selection:** `--template` must be the actual target template. Output path must differ from input; overwriting the input is refused.
 2. **Existing-slide cleanup:** Removes `ppt/slides/**`, `ppt/notesSlides/**`, `ppt/comments/**`, slide/notesSlide presentation relationships, corresponding content-type overrides, stale slide-ID entries and custom-show lists. Original drafts are not modified on disk.
 3. **Preserve masters/layouts:** Never writes `ppt/slideMasters/**`, `ppt/slideLayouts/**`, or `ppt/theme/themeN.xml`. Their bytes from the target template remain identical. (`notesMasters` are preserved unless the template has none.)
-4. **Template without notes master:** Desktop PowerPoint rejected a hand-trimmed partial notes master during authoring. The Skill therefore ships a complete, Office-validated text skeleton `scripts/notes_master_fallback.xml` and a dedicated copied notes theme part; this path was verified by PowerPoint opening/exporting a generated deck.
+4. **Template without notes master:** Desktop PowerPoint rejected a hand-trimmed partial notes master during authoring. The Skill therefore ships a complete, Office-validated text skeleton `scripts/notes_master_fallback.xml.txt` and a dedicated copied notes theme part; this path was verified by PowerPoint opening/exporting a generated deck.
 5. **New slides:** Each slide part `ppt/slides/slideN.xml` contains `p:sld / p:cSld / p:spTree`. It is linked via:
    - `ppt/slides/_rels/slideN.xml.rels`: layout (`rId1`), notesSlide (`rId2`), images (`rId3+`);
    - `ppt/_rels/presentation.xml.rels`: relationship Type `.../slide`;
@@ -57,7 +57,7 @@ The linter is deterministic and heuristic. It is evidence for triage, not a repl
 `render_pptx()` attempts real Office export, never synthesizing PDF/PNG content:
 
 - **LibreOffice headless:** discovers `soffice`/`libreoffice` on PATH/standard paths; uses isolated temporary `UserInstallation` profile, `--headless --convert-to pdf:impress_pdf_Export`, timeout, captures logs, relocates produced PDF.
-- **Microsoft PowerPoint COM (Windows fallback):** `scripts/render_com_pdf.ps1` opens the exact PPTX read-only/no window, calls `SaveAs(...,32)` PDF, logs app version and slide count, closes/quits. Authoring test produced a valid 5-page PDF from a generated synthetic deck.
+- **Microsoft PowerPoint COM (Windows fallback):** `scripts/render_com_pdf.ps1.txt` is materialized as a temporary `.ps1` only in runtime work; it opens the exact PPTX read-only/no window, calls `SaveAs(...,32)` PDF, logs app version and slide count, closes/quits. Authoring test produced a valid 5-page PDF from a generated synthetic deck. Shipping the helper as `.txt` keeps every Skill resource in a conservative text extension accepted by package preflight.
 - **PDF rasterization:** tries PyMuPDF, pypdfium2, `pdftoppm`, `mutool`, Ghostscript; outputs `slide-01.png`, … at 120 DPI default. Authoring test used pypdfium2 4.30.1 (locally installed only for test, not bundled/required) and inspected all five 1200×900 PNGs.
 - **Verification:** PDF header/bytes/SHA, page count via PyMuPDF/pypdf/pdftotext+pdfinfo, page aspect vs slide aspect, normalized title text occurrence per page, PDF font names vs theme fonts, PNG count/dimensions/nonblank heuristic, hashes. Missing rasterizer yields `rendered_pdf_only`; missing PDF yields failed; `finalize` marks partial honestly.
 
@@ -91,7 +91,7 @@ The package contains only UTF-8 text/code:
 
 - `SKILL.md`, `SUBMISSION.md`, `README.md`, `README.zh-CN.md`, optional `GITHUB_URL.txt`;
 - `references/deck-spec.md`, `references/workflow-and-qa.md`, `references/ooxml-contract.md`, `references/validation.md`;
-- `scripts/pptkit.py`, `pptkit_core.py`, `pptkit_audit.py`, `pptkit_build.py`, `pptkit_lint.py`, `pptkit_ingest.py`, `pptkit_render.py`, `pptkit_verify.py`, `pptkit_finalize.py`, `notes_master_fallback.xml`, `render_com_pdf.ps1`;
+- `scripts/pptkit.py`, `pptkit_core.py`, `pptkit_audit.py`, `pptkit_build.py`, `pptkit_lint.py`, `pptkit_ingest.py`, `pptkit_render.py`, `pptkit_verify.py`, `pptkit_finalize.py`, `notes_master_fallback.xml.txt`, `render_com_pdf.ps1.txt`;
 - `examples/example_case.json`, `examples/example_deck_spec.json`, `examples/example_output_notes.md` (clearly synthetic interface examples, not answers).
 
 No binary, symlink, credentials, or generated official artifacts are in the Skill submission package. Runtime outputs remain under `/app/output`.

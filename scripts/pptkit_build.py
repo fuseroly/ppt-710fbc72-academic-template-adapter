@@ -1401,11 +1401,11 @@ def _minimal_notes_master_xml() -> bytes:
     # Office-validated notes-master skeleton is a text resource shipped beside
     # this script.  A partial skeleton is rejected by desktop PowerPoint, so do
     # not hand-trim its placeholders or style levels.
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "notes_master_fallback.xml")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "notes_master_fallback.xml.txt")
     with open(path, "rb") as fh:
         data = fh.read()
     if not data.startswith(b"<?xml"):
-        raise ValueError("Bundled notes_master_fallback.xml is unreadable")
+        raise ValueError("Bundled notes_master_fallback.xml.txt is unreadable")
     return data
 
 

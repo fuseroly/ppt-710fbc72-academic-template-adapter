@@ -37,7 +37,7 @@
 ├── SUBMISSION.md                    # 中文作品说明：好任务/好作品/好效果
 ├── README.md / README.zh-CN.md      # 英文主 README + 中文版
 ├── GITHUB_URL.txt                   # 公开仓库及作品入口
-├── LICENSE                          # MIT 许可
+├── LICENSE.txt                      # MIT 许可（文本资源）
 ├── references/
 │   ├── deck-spec.md                 # deck spec 完整字段参考
 │   ├── workflow-and-qa.md           # 叙事/排版/错误修复/渲染视觉检查手册
@@ -57,8 +57,8 @@
     ├── pptkit_render.py             # 真实导出与渲染 provenance
     ├── pptkit_verify.py             # PPTX↔PDF/PNG 一致性验证
     ├── pptkit_finalize.py           # result.json、证据映射、QA、变更记录
-    ├── notes_master_fallback.xml    # 完整且经 Office 验证的 notes master 文本骨架
-    └── render_com_pdf.ps1           # Windows PowerPoint COM 导出助手
+    ├── notes_master_fallback.xml.txt  # 完整且经 Office 验证的 notes master 文本骨架
+    └── render_com_pdf.ps1.txt         # Windows PowerPoint COM 导出助手（运行时才物化为临时 .ps1）
 ```
 
 仓库内全部为 UTF-8 文本/代码；运行产物不提交到仓库。
@@ -174,4 +174,4 @@ CLI 下载包未提供可下载的正式案例，故验证均使用作者合成�
 
 ## 许可
 
-MIT，见 [`LICENSE`](LICENSE)。
+MIT，见 [`LICENSE.txt`](LICENSE.txt)。

@@ -35,7 +35,7 @@ The project targets five failure modes common in generated academic slides:
 ├── SUBMISSION.md                    # Chinese competition statement: task/work/evidence
 ├── README.md / README.zh-CN.md      # English main README + Chinese counterpart
 ├── GITHUB_URL.txt                   # Public repository and work entry path
-├── LICENSE                          # MIT license
+├── LICENSE.txt                      # MIT license (text resource)
 ├── references/
 │   ├── deck-spec.md                 # Complete authoring schema
 │   ├── workflow-and-qa.md           # Narrative, typography, lint errors, render loop
@@ -55,8 +55,8 @@ The project targets five failure modes common in generated academic slides:
     ├── pptkit_render.py             # Office/PDF/PNG rendering with provenance
     ├── pptkit_verify.py             # Render/PPTX consistency verification
     ├── pptkit_finalize.py           # result.json, evidence maps, QA, change log
-    ├── notes_master_fallback.xml    # Complete Office-validated notes master skeleton (text)
-    └── render_com_pdf.ps1           # Windows PowerPoint COM export helper
+    ├── notes_master_fallback.xml.txt  # Complete Office-validated notes master skeleton (text)
+    └── render_com_pdf.ps1.txt         # Windows PowerPoint COM export helper (materialized to temp .ps1 at runtime)
 ```
 
 All repository files are UTF-8 text/code. Runtime outputs are not committed.
@@ -174,4 +174,4 @@ Best for standard OOXML `.pptx` templates with readable PDF/OOXML/text sources, 
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT — see [`LICENSE.txt`](LICENSE.txt).

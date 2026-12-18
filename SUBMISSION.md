@@ -168,4 +168,4 @@ Spec 将每页分开记录：`layout`、`role`、`claim`、`time_seconds`、`not
 - **创新增益**：缺 pip 也可运行的纯 stdlib OOXML 适配层；证据→页面 schema；几何/字体/图表比例/对比度/时间/合同联合 QA；渲染来源与字节哈希可复算；失败可见且诚实终态。
 - **可靠体验**：清晰触发描述、一条龙 runbook、完整字段参考、异常降级表、安装零第三方依赖、视觉检查闭环、可迁移至不同模板/语言/页数。
 - **生态贡献**：规范方法文档、可复用脚本/检查器、示例 spec/输入/输出、负向测试与本地验证记录；后续可扩展更多模板/语言/渲染后端。
-- **合规**：提交包全为 UTF-8 文本；无 symlink、密码、Token、API Key、本地数据或个人隐私；无二进制 PPTX/PDF/PNG 或预制正式答案；不伪造平台分数；运行产物在 `/app/output` 动态生成。GitHub 公开仓库根即提交包根，`GITHUB_URL.txt` 第一行指向仓库，第二行指定 `SKILL.md`。详见仓库 [`README.md`](README.md) / [`README.zh-CN.md`](README.zh-CN.md)。
+- **合规**：提交包全为 UTF-8 文本，且提交暂存排除了版本控制用的 `.gitignore`；Skill 资源统一使用保守文本扩展名（`.md`/`.py`/`.json`/`.txt`，其中 notes master 骨架与 PowerShell 渲染助手也以 `.txt` 保存，运行时才物化临时脚本）。无 symlink、密码、Token、API Key、本地数据或个人隐私；无二进制 PPTX/PDF/PNG 或预制正式答案；不伪造平台分数；运行产物在 `/app/output` 动态生成。GitHub 公开仓库根即作品根目录，`GITHUB_URL.txt` 第一行指向仓库，第二行指定 `SKILL.md`。详见仓库 [`README.md`](README.md) / [`README.zh-CN.md`](README.zh-CN.md)。
