@@ -1,0 +1,36 @@
+# Python caches / local environments
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Runtime artifacts (must be produced under /app/output, never committed)
+*.pptx
+*.pptm
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.zip
+*.log
+work/
+output/
+render_tmp/
+
+# Local secrets and machine state
+.env
+.env.*
+*.token
+*.key
+credentials*
+secrets*
+.DS_Store
+Thumbs.db
+desktop.ini

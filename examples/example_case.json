@@ -1,0 +1,33 @@
+{
+  "example_only": true,
+  "synthetic": true,
+  "warning": "ILLUSTRATIVE INTERFACE EXAMPLE ONLY — not an official Playground case, not a real paper, and not a benchmark result.",
+  "case_id": "EXAMPLE-NOT-A-CHECKED-CASE",
+  "title": "Example academic slide adaptation brief",
+  "audience": "Methods-focused trainees (illustrative)",
+  "duration_minutes": 1,
+  "slide_count": 3,
+  "language": "English",
+  "template": "template.pptx",
+  "starting_deck": "optional_draft.pptx",
+  "paper": "paper.pdf",
+  "output_contract": {
+    "required_files": [
+      "presentation.pptx",
+      "presentation.pdf",
+      "previews/slide-01.png",
+      "evidence_map.csv",
+      "result.json"
+    ],
+    "required_fields": [
+      "case_id",
+      "status",
+      "summary",
+      "slides",
+      "evidence_map",
+      "render",
+      "uncertainty",
+      "changes"
+    ]
+  }
+}

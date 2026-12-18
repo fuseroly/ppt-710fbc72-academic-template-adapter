@@ -1,0 +1,103 @@
+{
+  "schema": "slide-evidence-adapter/deck-spec-v1",
+  "example_only": true,
+  "warning": "ILLUSTRATIVE SPEC ONLY. Replace layout names, content, assets, and refs with actual case facts. Not an official answer.",
+  "title": "Example: a contained figure keeps its labels visible",
+  "language": "en-US",
+  "expected_slide_count": 3,
+  "duration_minutes": 1,
+  "slide_numbers": true,
+  "cover_slide_number": false,
+  "footer": "ILLUSTRATIVE EXAMPLE • NOT A CASE RESULT",
+  "slides": [
+    {
+      "layout": "Title Slide",
+      "role": "cover",
+      "time_seconds": 15,
+      "claim": "This synthetic example demonstrates the expected editable layout/evidence structure.",
+      "fill": {
+        "ctrTitle": {
+          "paragraphs": ["Example: a contained figure keeps its labels visible"],
+          "size": 30,
+          "color": "dk1",
+          "align": "center"
+        },
+        "1": {
+          "paragraphs": ["Illustrative interface example only", "Not an official case or scientific finding"],
+          "size": 17,
+          "color": "accent1",
+          "align": "center"
+        }
+      },
+      "notes": "This is a synthetic interface example. In a real run, state the verified paper title and opening message for the requested audience.",
+      "source_refs": [
+        {"source": "paper.pdf", "locator": "p. 1, title page", "quote": "Synth. Example only.", "basis": "direct"}
+      ],
+      "uncertainty": ["The example inputs are synthetic and cannot support scientific claims."]
+    },
+    {
+      "layout": "Title and Content",
+      "role": "question_or_method",
+      "time_seconds": 25,
+      "claim": "A single clear claim, brief supported bullets, notes, and a source locator form the minimum content unit.",
+      "title": "One evidence-backed claim per page",
+      "fill": {
+        "title": {"paragraphs": ["One evidence-backed claim per page"], "size": 30, "color": "dk1", "align": "left"},
+        "1": {
+          "paragraphs": [
+            {"text": "Each bullet states a fact or interpretation traceable to a specific source location.", "size": 21, "color": "dk1", "bullet": "•", "space_after_pt": 8},
+            {"text": "Numbers, units, figure numbers, and caveats are copied faithfully from the actual material.", "size": 21, "color": "dk1", "bullet": "•", "space_after_pt": 8},
+            {"text": "This example has no scientific data; it only shows the interface.", "size": 21, "color": "accent5", "bold": true, "bullet": "•"}
+          ],
+          "size": 21
+        }
+      },
+      "notes": "Explain the evidence-to-page mapping in spoken language. In a real case, give the actual result and its scope rather than these meta-level example sentences.",
+      "source_refs": [
+        {"source": "paper.pdf", "locator": "p. 1, §Example interface", "quote": "Illustrative example only.", "basis": "direct"}
+      ],
+      "uncertainty": []
+    },
+    {
+      "layout": "Title Only",
+      "role": "result_figure",
+      "time_seconds": 20,
+      "claim": "Contain fitting reserves a caption band and uses a contained image box, so the axes and legend remain inside the slide.",
+      "title": "Contained figures preserve their geometry",
+      "fill": {
+        "title": {"paragraphs": ["Contained figures preserve their geometry"], "size": 30, "color": "dk1", "align": "left"}
+      },
+      "shapes": [
+        {
+          "type": "picture",
+          "source": "../input/assets/example_figure.png",
+          "x": 0.55, "y": 1.45, "w": 5.8, "h": 3.45, "fit": "contain",
+          "figure_label": "Example figure",
+          "alt": "Illustrative placeholder figure with axes; replace with an actual source figure.",
+          "figure_ref": {"source": "paper.pdf", "locator": "p. 2, Fig. 1 (illustrative)", "caption": "An actual case uses the real figure and locator."}
+        },
+        {
+          "type": "callout",
+          "name": "Example callout",
+          "x": 6.6, "y": 1.75, "w": 2.85, "h": 2.7,
+          "fill": "accent1", "color": "FFFFFF", "size": 16, "valign": "middle",
+          "paragraphs": [
+            {"text": "Key takeaway", "size": 22, "bold": true, "color": "FFFFFF", "align": "center", "space_after_pt": 8},
+            {"text": "Place one source-verified message here.", "size": 16, "color": "E0F2FE", "align": "center"}
+          ]
+        },
+        {
+          "type": "textbox",
+          "name": "Example caption",
+          "x": 0.58, "y": 5.02, "w": 5.7, "h": 0.42,
+          "paragraphs": [{"text": "Replace this example figure and caption with actual source material.", "size": 11, "color": "475569", "bullet": "none"}]
+        }
+      ],
+      "notes": "In a real run, point to the actual axes/legend and state the exact source-reported number. This example intentionally contains no scientific result.",
+      "source_refs": [
+        {"source": "paper.pdf", "locator": "p. 2, Fig. 1 (illustrative only)", "quote": "Example figure — not real data.", "basis": "visual_asset"}
+      ],
+      "uncertainty": ["All example content and assets are illustrative."]
+    }
+  ]
+}
