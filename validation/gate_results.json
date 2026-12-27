@@ -1,0 +1,141 @@
+{
+  "synthetic_only": true,
+  "not_official_score": true,
+  "generated_at_utc": "2026-12-27T09:35:25Z",
+  "note": "Sanitized machine-derived gate outcomes from author-local synthetic regression; these are not official case outputs.",
+  "gates": {
+    "baseline": {
+      "status": "completed",
+      "provenance_bound": true,
+      "provenance_failed_checks": [],
+      "evidence_status_counts": {
+        "verified_quote_in_document": 6,
+        "visual_source_located": 3
+      },
+      "lint_error_count": 0,
+      "template_constraint": {
+        "declared": null,
+        "resolved_input": null,
+        "matches_build_manifest": null
+      },
+      "status_reason": "Editable template-native PPTX passed all lint checks, rendered/verified as matching PDF plus per-slide PNG previews with hash-bound render provenance, evidence refs passed source/quote checks, and no declared contract items are missing."
+    },
+    "tamper_png": {
+      "status": "partial",
+      "provenance_bound": false,
+      "provenance_failed_checks": [
+        "png_sha256_matches_manifest"
+      ],
+      "evidence_status_counts": {
+        "verified_quote_in_document": 6,
+        "visual_source_located": 3
+      },
+      "lint_error_count": 0,
+      "template_constraint": {
+        "declared": null,
+        "resolved_input": null,
+        "matches_build_manifest": null
+      },
+      "status_reason": "Partial delivery: render provenance binding failed: png_sha256_matches_manifest."
+    },
+    "stale_export": {
+      "status": "partial",
+      "provenance_bound": false,
+      "provenance_failed_checks": [
+        "manifest_input_matches_pptx"
+      ],
+      "evidence_status_counts": {
+        "verified_quote_in_document": 6,
+        "visual_source_located": 3
+      },
+      "lint_error_count": 0,
+      "template_constraint": {
+        "declared": null,
+        "resolved_input": null,
+        "matches_build_manifest": null
+      },
+      "status_reason": "Partial delivery: render provenance binding failed: manifest_input_matches_pptx."
+    },
+    "no_manifest": {
+      "status": "partial",
+      "provenance_bound": true,
+      "provenance_failed_checks": [],
+      "evidence_status_counts": {
+        "verified_quote_in_document": 6
+      },
+      "lint_error_count": 0,
+      "template_constraint": {
+        "declared": null,
+        "resolved_input": null,
+        "matches_build_manifest": null
+      },
+      "status_reason": "Partial delivery: build manifest missing or does not match final PPTX hash."
+    },
+    "bad_quote": {
+      "status": "partial",
+      "provenance_bound": true,
+      "provenance_failed_checks": [],
+      "evidence_status_counts": {
+        "quote_mismatch": 1,
+        "verified_quote_in_document": 5,
+        "visual_source_located": 3
+      },
+      "lint_error_count": 0,
+      "template_constraint": {
+        "declared": null,
+        "resolved_input": null,
+        "matches_build_manifest": null
+      },
+      "status_reason": "Partial delivery: 1 evidence row(s) had source/quote verification problems."
+    },
+    "bad_count": {
+      "status": "partial",
+      "provenance_bound": true,
+      "provenance_failed_checks": [],
+      "evidence_status_counts": {
+        "verified_quote_in_document": 6,
+        "visual_source_located": 3
+      },
+      "lint_error_count": 1,
+      "template_constraint": {
+        "declared": null,
+        "resolved_input": null,
+        "matches_build_manifest": null
+      },
+      "status_reason": "Partial delivery: 1 lint error(s) remain."
+    },
+    "bad_template": {
+      "status": "partial",
+      "provenance_bound": true,
+      "provenance_failed_checks": [],
+      "evidence_status_counts": {
+        "verified_quote_in_document": 6,
+        "visual_source_located": 3
+      },
+      "lint_error_count": 0,
+      "template_constraint": {
+        "declared": "source_draft.pptx",
+        "resolved_input": "source_draft.pptx",
+        "matches_build_manifest": false,
+        "input_sha256": "28d24d75aabb9e7287915cac94258a669879b5393dc9959bc42c3380d714c37b"
+      },
+      "status_reason": "Partial delivery: built template does not match case-declared template."
+    },
+    "external": {
+      "status": "completed",
+      "provenance_bound": true,
+      "provenance_failed_checks": [],
+      "evidence_status_counts": {
+        "verified_quote_in_document": 6,
+        "visual_source_located": 3
+      },
+      "lint_error_count": 0,
+      "template_constraint": {
+        "declared": null,
+        "resolved_input": null,
+        "matches_build_manifest": null
+      },
+      "status_reason": "Editable template-native PPTX passed all lint checks, rendered/verified as matching PDF plus per-slide PNG previews with hash-bound render provenance, evidence refs passed source/quote checks, and no declared contract items are missing."
+    }
+  }
+}

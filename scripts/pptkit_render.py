@@ -17,6 +17,9 @@ from pptkit_core import PPTKIT_VERSION, ensure_dir, sha256_file, utc_now, write_
 
 
 def _find_soffice() -> Optional[str]:
+    override = os.environ.get("PPTKIT_SOFFICE")
+    if override and os.path.isfile(override):
+        return override
     names = ["soffice", "libreoffice"]
     if sys.platform.startswith("win"):
         names = ["soffice.exe", "libreoffice.exe"]
@@ -28,8 +31,10 @@ def _find_soffice() -> Optional[str]:
         r"C:\Program Files\LibreOffice\program\soffice.exe",
         r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
         "/Applications/LibreOffice.app/Contents/MacOS/soffice",
-        "/usr/bin/libreoffice", "/usr/bin/soffice", "/opt/libreoffice/program/soffice",
+        "/usr/bin/libreoffice", "/usr/bin/soffice", "/usr/lib/libreoffice/program/soffice",
+        "/usr/local/bin/soffice", "/snap/bin/libreoffice", "/opt/libreoffice/program/soffice",
     ]
+    candidates += sorted(glob.glob("/opt/libreoffice*/program/soffice"))
     for p in candidates:
         if os.path.isfile(p):
             return p
@@ -126,26 +131,30 @@ def _normalize_png_names(out_dir: str, prefix: str, pages: int) -> List[str]:
     return result
 
 
-def _rasterize_pdf(pdf_path: str, png_dir: str, work_dir: str, dpi: int, timeout: int) -> Dict[str, Any]:
+def _rasterize_pdf(pdf_path: str, png_dir: str, work_dir: str, dpi: int, timeout: int,
+                   prefix: str = "slide") -> Dict[str, Any]:
     ensure_dir(png_dir)
-    for old in glob.glob(os.path.join(png_dir, "slide-*.png")):
+    for old in glob.glob(os.path.join(png_dir, prefix + "-*.png")):
         try:
             os.unlink(old)
         except OSError:
             pass
     # 1) PyMuPDF
     try:
-        fitz = importlib.import_module("fitz")
+        try:
+            fitz = importlib.import_module("fitz")
+        except Exception:
+            fitz = importlib.import_module("pymupdf")
         doc = fitz.open(pdf_path)
         n = len(doc)
         for i, page in enumerate(doc, 1):
             pix = page.get_pixmap(dpi=dpi, alpha=False)
-            out = os.path.join(png_dir, "slide-%02d.png" % i)
+            out = os.path.join(png_dir, prefix + "-%02d.png" % i)
             pix.save(out)
         doc.close()
         if n:
             return {"ok": True, "backend": "PyMuPDF", "pages": n, "png_count": n, "dpi": dpi,
-                    "files": sorted(glob.glob(os.path.join(png_dir, "slide-*.png")))}
+                    "files": sorted(glob.glob(os.path.join(png_dir, prefix + "-*.png")))}
     except Exception as exc_fitz:
         pass
     # 2) pypdfium2
@@ -157,10 +166,10 @@ def _rasterize_pdf(pdf_path: str, png_dir: str, work_dir: str, dpi: int, timeout
             page = pdf[i]
             bitmap = page.render(scale=dpi / 72.0)
             image = bitmap.to_pil()
-            image.save(os.path.join(png_dir, "slide-%02d.png" % (i + 1)), "PNG")
+            image.save(os.path.join(png_dir, prefix + "-%02d.png" % (i + 1)), "PNG")
         if n:
             return {"ok": True, "backend": "pypdfium2", "pages": n, "png_count": n, "dpi": dpi,
-                    "files": sorted(glob.glob(os.path.join(png_dir, "slide-*.png")))}
+                    "files": sorted(glob.glob(os.path.join(png_dir, prefix + "-*.png")))}
     except Exception:
         pass
     # 3) Poppler pdftoppm
@@ -172,9 +181,9 @@ def _rasterize_pdf(pdf_path: str, png_dir: str, work_dir: str, dpi: int, timeout
             raw = sorted(glob.glob(os.path.join(tmp, "page*.png")))
             if run.get("returncode") == 0 and raw:
                 for i, src in enumerate(raw, 1):
-                    shutil.move(src, os.path.join(png_dir, "slide-%02d.png" % i))
+                    shutil.move(src, os.path.join(png_dir, prefix + "-%02d.png" % i))
                 return {"ok": True, "backend": "pdftoppm", "pages": len(raw), "png_count": len(raw), "dpi": dpi,
-                        "run": run, "files": sorted(glob.glob(os.path.join(png_dir, "slide-*.png")))}
+                        "run": run, "files": sorted(glob.glob(os.path.join(png_dir, prefix + "-*.png")))}
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     # 4) MuPDF mutool
@@ -186,9 +195,9 @@ def _rasterize_pdf(pdf_path: str, png_dir: str, work_dir: str, dpi: int, timeout
             raw = sorted(glob.glob(os.path.join(tmp, "page-*.png")))
             if run.get("returncode") == 0 and raw:
                 for i, src in enumerate(raw, 1):
-                    shutil.move(src, os.path.join(png_dir, "slide-%02d.png" % i))
+                    shutil.move(src, os.path.join(png_dir, prefix + "-%02d.png" % i))
                 return {"ok": True, "backend": "mutool", "pages": len(raw), "png_count": len(raw), "dpi": dpi,
-                        "run": run, "files": sorted(glob.glob(os.path.join(png_dir, "slide-*.png")))}
+                        "run": run, "files": sorted(glob.glob(os.path.join(png_dir, prefix + "-*.png")))}
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     # 5) Ghostscript
@@ -201,9 +210,9 @@ def _rasterize_pdf(pdf_path: str, png_dir: str, work_dir: str, dpi: int, timeout
             raw = sorted(glob.glob(os.path.join(tmp, "page-*.png")))
             if run.get("returncode") == 0 and raw:
                 for i, src in enumerate(raw, 1):
-                    shutil.move(src, os.path.join(png_dir, "slide-%02d.png" % i))
+                    shutil.move(src, os.path.join(png_dir, prefix + "-%02d.png" % i))
                 return {"ok": True, "backend": "ghostscript", "pages": len(raw), "png_count": len(raw), "dpi": dpi,
-                        "run": run, "files": sorted(glob.glob(os.path.join(png_dir, "slide-*.png")))}
+                        "run": run, "files": sorted(glob.glob(os.path.join(png_dir, prefix + "-*.png")))}
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     return {"ok": False, "backend": None, "error": "No PDF rasterizer available (tried PyMuPDF, pypdfium2, pdftoppm, mutool, ghostscript). Use the harness pdf-render-tool to create slide-01.png, slide-02.png, … from the exported PDF."}
@@ -220,6 +229,7 @@ def render_pptx(pptx: str, pdf_path: str, png_dir: str, manifest_path: Optional[
     start = time.time()
     manifest: Dict[str, Any] = {
         "schema": "pptkit.render-manifest.v1", "generated_at_utc": utc_now(), "skill_version": PPTKIT_VERSION,
+        "provenance_kind": "pptkit_executed",
         "input": {"path": pptx, "sha256": sha256_file(pptx) if os.path.exists(pptx) else None,
                   "bytes": os.path.getsize(pptx) if os.path.exists(pptx) else None},
         "pdf_requested": pdf_path, "png_dir": png_dir, "dpi": dpi,
@@ -294,3 +304,67 @@ def render_to_text(m: Dict[str, Any]) -> str:
     if m.get("error"):
         lines.append("ERROR: " + str(m["error"]))
     return "\n".join(lines) + "\n"
+
+
+def rasterize_pdf_pages(pdf: str, out_dir: str, work_dir: Optional[str] = None, dpi: int = 150,
+                        prefix: str = "page", timeout: int = 180, manifest_path: Optional[str] = None) -> Dict[str, Any]:
+    """Expose paper-PDF page rasterization for visual inspection/figure cropping."""
+    pdf = os.path.abspath(pdf)
+    out_dir = ensure_dir(out_dir)
+    work_dir = ensure_dir(work_dir or os.path.join(out_dir, ".pptkit_pdf_work"))
+    manifest: Dict[str, Any] = {
+        "schema": "pptkit.pdf-pages.v1", "generated_at_utc": utc_now(), "skill_version": PPTKIT_VERSION,
+        "input_pdf": pdf, "input_sha256": sha256_file(pdf) if os.path.isfile(pdf) else None,
+        "out_dir": out_dir, "dpi": dpi, "prefix": prefix, "status": "failed", "pages": 0, "files": [],
+    }
+    if not os.path.isfile(pdf):
+        manifest["error"] = "Input PDF does not exist"
+    else:
+        r = _rasterize_pdf(pdf, out_dir, work_dir, dpi, timeout, prefix=prefix)
+        manifest["backend"] = r.get("backend")
+        manifest["pages"] = r.get("pages", 0)
+        manifest["files"] = [{"name": os.path.basename(p), "bytes": os.path.getsize(p), "sha256": sha256_file(p)}
+                             for p in r.get("files", [])]
+        if r.get("ok"):
+            manifest["status"] = "rasterized"
+        else:
+            manifest["error"] = r.get("error")
+    if manifest_path:
+        write_json(manifest_path, manifest)
+    return manifest
+
+
+def register_external_render(pptx: str, pdf: str, png_dir: str, manifest_path: str,
+                             backend: str = "external-declared", tool_version: Optional[str] = None,
+                             notes: Optional[str] = None) -> Dict[str, Any]:
+    """Hash-bind PDF/PNGs produced by harness tools instead of pptkit's renderer.
+
+    This records the executing agent's declaration of the external renderer; it
+    does not claim pptkit executed or independently reproduced that step.
+    """
+    pptx = os.path.abspath(pptx); pdf = os.path.abspath(pdf); png_dir = os.path.abspath(png_dir)
+    if not os.path.isfile(pptx):
+        raise ValueError("PPTX missing: " + pptx)
+    if not os.path.isfile(pdf):
+        raise ValueError("PDF missing: " + pdf)
+    pngs = sorted(glob.glob(os.path.join(png_dir, "slide-*.png")))
+    if not pngs:
+        pngs = sorted(glob.glob(os.path.join(png_dir, "*.png")))
+    if not pngs:
+        raise ValueError("No PNG previews found in " + png_dir)
+    manifest: Dict[str, Any] = {
+        "schema": "pptkit.render-manifest.v1", "generated_at_utc": utc_now(), "skill_version": PPTKIT_VERSION,
+        "provenance_kind": "external_declared",
+        "input": {"path": pptx, "sha256": sha256_file(pptx), "bytes": os.path.getsize(pptx)},
+        "pdf_requested": pdf, "png_dir": png_dir,
+        "status": "rendered_pdf_and_png",
+        "pdf_renderer": {"backend": backend, "version": tool_version, "declared_by": "executing_agent", "notes": notes},
+        "pdf": {"path": pdf, "sha256": sha256_file(pdf), "bytes": os.path.getsize(pdf),
+                "header": open(pdf, "rb").read(8).decode("ascii", "replace")},
+        "png": {"backend": backend, "dpi": None, "pages": len(pngs), "png_count": len(pngs),
+                "files": [{"name": os.path.basename(p), "bytes": os.path.getsize(p), "sha256": sha256_file(p)} for p in pngs]},
+        "warnings": ["External harness render registration: file-to-file hashes are bound, but renderer execution was declared by the executing agent rather than observed by pptkit."],
+    }
+    manifest_path = os.path.abspath(manifest_path)
+    write_json(manifest_path, manifest)
+    return manifest

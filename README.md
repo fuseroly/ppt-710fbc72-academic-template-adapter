@@ -3,7 +3,7 @@
 **English** | [简体中文](README.zh-CN.md)
 
 > Evidence-first academic PowerPoint template and layout adaptation Skill for Agentic Science Playground challenge `ppt-710fbc72` (学术 PPT 模板与格式适配).  
-> **Status:** complete open-source Skill with local synthetic regression evidence. No official score is claimed; the platform's frozen three-case evaluation is authoritative.
+> **Status:** v1.1.0 complete open-source Skill with local synthetic regression evidence. No official score is claimed; the platform's frozen three-case evaluation is authoritative.
 
 ## What this project is
 
@@ -23,8 +23,12 @@ The project targets five failure modes common in generated academic slides:
 - **Verifiable inheritance.** Text placeholders carry `<p:ph>` and omit explicit `<a:xfrm>`, so geometry inherits from layout/master. The audit resolves layout/master geometry, style levels, theme colors/fonts, and notes.
 - **Editable objects.** Paragraphs/runs/bullets, theme colors, tables, pictures, rounded callouts, rules, speaker notes, footer and real slide-number fields are native editable PowerPoint content. No whole-slide screenshots.
 - **Evidence-first narrative.** A JSON deck spec records claim, role, speaking time, notes, source refs (source + precise locator + quote/value + basis), uncertainty and figure refs for every page. Finalization produces JSON/CSV evidence maps and a structured result with `case_id`.
+- **Evidence is checked, not just declared.** Finalization resolves each cited source against the actual input inventory/extracted text, checks quote/value token containment (preserving signs, decimals, percent and comparison operators; structured value leaves are checked without JSON keys), checks cited pages when available, and records transparent statuses. Fabricated/missing quotes, missing sources, incomplete refs or a missing evidence index prevent `completed`.
 - **Readable layout rules and aspect-safe media.** `contain` keeps whole figures; `cover` crops proportionally through `<a:srcRect>`; `stretch` is refused. Tables/layouts have deterministic overflow estimates, font readability floors, bounds/overlap checks, custom fill/text contrast checks, timing and contract checks.
-- **Real rendering and honest status.** Renders PPTX to PDF through LibreOffice headless or Windows PowerPoint COM, rasterizes the actual PDF to `slide-XX.png` via available tools, then verifies page count/aspect, normalized title text, font names, PNG count/resolution/nonblank. `completed` requires zero lint errors and `verified_pptx_pdf_png`; otherwise result is `partial`/`failed` with specific limitations.
+- **Zero-dependency source-figure preparation.** `pptkit assets` exports embedded media from a draft with slide/shape provenance; `pptkit pdf-pages` renders a paper PDF to page PNGs with whichever real rasterizer is available; `pptkit crop-image` crops a figure region and optionally trims outer white margins using a pure-stdlib PNG decoder/encoder (pixel-exact tested), with optional Pillow only for JPEG/exotic formats. Draft native charts are audited with cached categories/values and series names.
+- **Real rendering and honest status.** Renders PPTX to PDF through LibreOffice headless or Windows PowerPoint COM, rasterizes the actual PDF to `slide-XX.png` via available tools, then verifies page count/aspect (actual count required, not inferred from header), normalized title text, font names, PNG count/resolution/nonblank. Full render verification is `verified_pptx_pdf_png`; otherwise overall result is `partial`/`failed` with specific limitations.
+- **Hash-bound provenance and contract-aware completion.** Final `completed` requires a matching build manifest, matching authoritative case constraints (slide count, duration, language, template SHA), machine-verified evidence, and a render manifest whose PPTX/PDF/PNG SHA-256 values equal the final outputs. Harness-produced exports can be hash-bound with `register-render`, transparently marked externally declared. Changed PPTX or tampered/stale previews downgrade to `partial`.
+- **Low-friction authoring.** `scaffold` creates a legal layout/key/timing skeleton from the audited template and case constraints; every content slot is a `[[TODO...]]` marker rejected by lint until replaced. `self-test` is a runnable synthetic smoke test against any supplied real template.
 - **Reusable across templates/languages.** Tested with a customized 4:3 library template with no notes master and a native Microsoft PowerPoint 16 16:9 Chinese template with DengXian fonts. Runtime accepts any valid template layout names via its audit.
 
 ## Repository layout
@@ -45,11 +49,18 @@ The project targets five failure modes common in generated academic slides:
 │   ├── example_case.json            # Illustrative input only
 │   ├── example_deck_spec.json       # Illustrative spec/interface only
 │   └── example_output_notes.md      # Invocation + schematic example output
+├── validation/
+│   ├── README.md                    # Runnable pure-stdlib self-test instructions
+│   ├── selftest_report.json         # Machine-generated author-local synthetic report
+│   └── gate_results.json            # Provenance/evidence/contract negative-gate outcomes
 └── scripts/
     ├── pptkit.py                    # CLI entry
     ├── pptkit_core.py               # stdlib OPC/XML/color/image/font utilities
     ├── pptkit_audit.py              # Template/draft/final deck audit
     ├── pptkit_ingest.py             # Discovery + evidence text extraction
+    ├── pptkit_imageops.py           # Stdlib PNG crop/trim + embedded draft-media export
+    ├── pptkit_scaffold.py           # Template/case-aware starter spec generator (TODO-marked)
+    ├── pptkit_selftest.py           # Runnable synthetic smoke/negative-gate test
     ├── pptkit_build.py              # Editable PPTX builder
     ├── pptkit_lint.py               # Layout/content/render-risk checks
     ├── pptkit_render.py             # Office/PDF/PNG rendering with provenance
@@ -83,6 +94,10 @@ python3 "$KIT" discover --input /input --out /app/work
 python3 "$KIT" extract  --input /input --out /app/work
 python3 "$KIT" inspect  --pptx /input/target_template.pptx --out /app/work/audit
 
+# Optional: legal layout/key/timing skeleton; replace every [[TODO...]].
+python3 "$KIT" scaffold --template /input/target_template.pptx \
+  --case /input/case.json --out /app/work/deck_spec.json
+
 # Read actual sources and audit, then author /app/work/deck_spec.json.
 python3 "$KIT" build --template /input/target_template.pptx \
   --spec /app/work/deck_spec.json --out /app/output/presentation.pptx \
@@ -107,6 +122,14 @@ python3 "$KIT" finalize --case /input/case.json --spec /app/work/deck_spec.json 
 ```
 
 If the case uses other filenames or extra `result.json` fields, follow its contract: place extra fields in spec `result_extras`, create exact required files under `/app/output`, and pass their actual paths to `finalize`.
+
+If PDF/PNGs were produced by harness tools instead of `pptkit render`, bind their hashes first:
+
+```bash
+python3 "$KIT" register-render --pptx /app/output/presentation.pptx \
+  --pdf /app/output/presentation.pdf --png-dir /app/output/previews \
+  --manifest /app/work/render_manifest.json --backend harness-office-renderer
+```
 
 ### Minimal spec shape
 
@@ -156,8 +179,10 @@ The task bundle exposed no downloadable official cases. Validation therefore use
 | English 4:3 themed template, 5 slides / 4 min, notes-master fallback, wide figure + callout + 2-image grid + native table | `completed`; **25/25** template parts byte-preserved; 5/5 notes; **17 inherited placeholders**; 3 pictures proportional; 1 native table; 9 mapped evidence rows; lint 0 errors (2 conservative font-probe warnings); PDF 5/5, normalized titles 5/5, PNG 5/5 at 1200×900; visually inspected |
 | Native Microsoft PowerPoint 16:9 Chinese template, 3 slides / 100 s | `completed`; **25/25** native parts preserved; 10 inherited placeholders; 3/3 notes; lint **0 errors / 0 warnings** in `zh-CN` mode; PDF 3/3, title hits 3/3, PNG 3/3 at 1200×675; DengXian embedded; visually inspected after one wrap-driven revision |
 | Independent stdlib-only check | System Python 3.15 without `pptx/lxml/pypdf/fitz/pypdfium2`: build + lint pass; all 62 archive member payloads/CRCs identical to Python 3.12 build |
+| v1.1 source-asset pipeline | `assets` exported draft PNG with slide provenance; `pdf-pages` rendered 5 actual PDF pages at 150 dpi; `crop-image` ran under `python -S` with Pillow unavailable, pixel-exact stdlib decode verified against Pillow on four PNGs, and produced a clean 745×408 figure crop with recorded geometry/hash; native chart audit recovered 2 series × 3 cached values |
 | Negative-path suite | Missing layout/placeholder, invalid/missing images, missing title, overflow and stretch request produced expected visible warnings/errors; JPEG cover crop error 0.0; old-slide cleanup preserved 28/28 protected parts |
 | Naive scripted control vs guided output (synthetic, not platform base Agent) | Target protected parts **0/25 vs 25/25**; format **4:3 vs native 16:9**; notes **0/3 vs 3/3**; evidence rows **0 vs 4**; distorted pictures **1 vs 0**; baseline visibly used unrelated theme/layouts and stretched image |
+| Final v1.1 self-test + negative gates | `python -S pptkit.py self-test --template ... --render`: 7/7 checks pass; 25/25 template parts, lint 0 errors, 3/3 evidence quotes verified, bad quote rejected as `partial`, final `completed` with hash-bound provenance. Tampered PNG, stale export, missing manifest, case count conflict and target-template mismatch each correctly downgraded to `partial`. |
 
 **No efficiency percentage is claimed without a timed human study.** Automation removes manual OOXML/relationship editing and repeats deterministic checks; the controlled platform comparison determines actual usage gain. The Skill reports honest failure/partial states and never fabricates PDFs/PNGs or benchmark results.
 

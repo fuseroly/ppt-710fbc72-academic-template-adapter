@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import json
 from typing import Any, Dict, List, Optional, Tuple
 
 from pptkit_core import EMU_PER_INCH, contrast_ratio, read_json, sha256_file, utc_now
@@ -200,6 +201,11 @@ def lint_deck(pptx_path: str, spec: Dict[str, Any], manifest: Optional[Dict[str,
     slide_w, slide_h = float(ss.get("width_in") or 0), float(ss.get("height_in") or 0)
     metrics["slide_count"] = len(slides)
     metrics["spec_slide_count"] = len(slides_spec)
+    if "[[TODO" in json.dumps({k: v for k, v in spec.items() if k not in ("slides", "scaffold")}, ensure_ascii=False):
+        err("unfilled_scaffold_marker", "Top-level spec still contains a [[TODO...]] scaffold marker.")
+    for i, sspec0 in enumerate(slides_spec):
+        if "[[TODO" in json.dumps(sspec0, ensure_ascii=False):
+            err("unfilled_scaffold_marker", "Slide %d still contains a [[TODO...]] scaffold marker; replace it with actual source-backed content." % (i + 1), i + 1)
 
     # Package/template integrity.
     for issue in audit.get("issues") or []:
@@ -453,7 +459,8 @@ def lint_deck(pptx_path: str, spec: Dict[str, Any], manifest: Optional[Dict[str,
         for sm in manifest.get("slides") or []:
             sn = sm.get("number")
             for fig in sm.get("figures") or []:
-                if not fig.get("figure_ref"):
+                fref = fig.get("figure_ref")
+                if not (isinstance(fref, dict) and str(fref.get("source") or "").strip() and str(fref.get("locator") or "").strip()):
                     warn("figure_ref_missing", "Picture %r on slide %s has no figure_ref/source locator." % (fig.get("label") or fig.get("source_asset"), sn), sn,
                          shape_id=fig.get("shape_id"))
 

@@ -484,6 +484,10 @@ def _parse_shapes(
                     if chart is not None:
                         sh["chart_rid"] = chart.get(qn("r", "id"))
                         sh["graphic_kind"] = "chart"
+                        crels = {r["id"]: r for r in parse_rels(pkg, source_part)}
+                        crel = crels.get(sh["chart_rid"] or "")
+                        sh["chart_part"] = crel.get("part") if crel else None
+                        sh["chart"] = _chart_summary(pkg, sh.get("chart_part"))
                     sh["paragraphs"] = []
                     sh["text"] = ""
             shapes.append(sh)
@@ -497,6 +501,66 @@ def _parse_shapes(
             shapes.append(gs)
         # cxnSp, contentPart, etc. are intentionally ignored for slide-body analysis.
     return shapes
+
+
+def _chart_summary(pkg: Package, part: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Read cached values/titles from an OOXML chart without changing it."""
+    if not part or not pkg.has(part):
+        return None
+    try:
+        root = parse_xml(pkg.get(part))
+    except Exception:
+        return {"part": part, "error": "unreadable"}
+    cns = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
+    def vals(path: str) -> List[str]:
+        out: List[str] = []
+        for node in root.iter(cns + path):
+            if node.text is not None and node.text.strip():
+                out.append(node.text.strip())
+        return out
+    def point_texts(parent: Optional[ET.Element]) -> List[str]:
+        if parent is None:
+            return []
+        pts = list(parent.iter(cns + "pt"))
+        if pts:
+            out: List[str] = []
+            for pt in pts:
+                v = pt.find(cns + "v")
+                if v is not None and v.text is not None:
+                    out.append(v.text)
+            return out
+        return [(v.text or "") for v in parent.iter(cns + "v") if v.text is not None]
+    title_node = root.find(".//" + cns + "title")
+    title = "".join((t.text or "") for t in title_node.iter(qn("a", "t"))) if title_node is not None else ""
+    types = []
+    for node in root.iter():
+        tag = local_name(node.tag)
+        if tag.endswith("Chart") and tag not in ("chartSpace",) and tag not in types:
+            types.append(tag)
+    series = []
+    for ser in root.iter(cns + "ser"):
+        name = ""
+        tx = ser.find(cns + "tx")
+        if tx is not None:
+            name = "".join((v.text or "") for v in tx.iter(cns + "v"))
+        cats = []
+        cat = ser.find(cns + "cat")
+        if cat is not None:
+            cats = point_texts(cat)
+        values = []
+        val = ser.find(cns + "val")
+        if val is not None:
+            values = point_texts(val)
+        xvals = []
+        xval = ser.find(cns + "xVal")
+        if xval is not None:
+            xvals = point_texts(xval)
+        yvals = []
+        yval = ser.find(cns + "yVal")
+        if yval is not None:
+            yvals = point_texts(yval)
+        series.append({"name": name, "categories": cats, "values": values, "x_values": xvals, "y_values": yvals})
+    return {"part": part, "title": title, "chart_types": types, "series": series}
 
 
 def _infer_layout_role(layout: Dict[str, Any]) -> str:
@@ -836,7 +900,14 @@ def audit_pptx(path: str, include_fonts: bool = True) -> Dict[str, Any]:
                 elif sh["shape_kind"] == "graphicFrame" and sh.get("graphic_kind") == "table":
                     sh_out["role"] = "table"
                 else:
-                    sh_out["role"] = "textbox" if sh.get("text") else "shape"
+                    if (not sh.get("ph") and sh["shape_kind"] == "sp" and sh.get("text")
+                            and str(sh.get("name") or "").lower().startswith("fallback title")):
+                        # Builder-authored fallback title for a layout that has no
+                        # title placeholder remains a real editable text shape and
+                        # must satisfy semantic title completeness checks.
+                        sh_out["role"] = "title"
+                    else:
+                        sh_out["role"] = "textbox" if sh.get("text") else "shape"
                 # Picture aspect/crop diagnostics.
                 if sh["shape_kind"] == "pic":
                     geom_emu = (sh_out.get("geom") or {}).get("emu")
@@ -878,6 +949,7 @@ def audit_pptx(path: str, include_fonts: bool = True) -> Dict[str, Any]:
                 "notes": notes_text,
                 "pictures": [s for s in shapes_out if s.get("shape_kind") == "pic"],
                 "tables": [s for s in shapes_out if s.get("graphic_kind") == "table"],
+                "charts": [s for s in shapes_out if s.get("graphic_kind") == "chart"],
             })
     audit["slides"] = slides
 
@@ -893,6 +965,7 @@ def audit_pptx(path: str, include_fonts: bool = True) -> Dict[str, Any]:
         "notes_count": sum(1 for s in slides if s.get("notes_part")),
         "picture_count": sum(len(s["pictures"]) for s in slides),
         "table_count": sum(len(s["tables"]) for s in slides),
+        "chart_count": sum(len(s.get("charts") or []) for s in slides),
         "layouts_used": sorted({s.get("layout_name") or "" for s in slides}),
         "title_missing_slides": [s["number"] for s in slides if not s["title"].strip()],
         "notes_empty_slides": [s["number"] for s in slides if not s["notes"].strip()],
@@ -966,6 +1039,12 @@ def audit_to_markdown(a: Dict[str, Any], title: str = "PPTX audit") -> str:
                 tbl = sh.get("table", {})
                 rows = [" | ".join(c.get("text", "").replace("\n", " / ") for c in r.get("cells", [])) for r in tbl.get("rows", [])]
                 lines.append("- id=%s **table** [%s] rows=%d: %s" % (sh.get("id"), gs, len(rows), short_text(" || ".join(rows), 700)))
+            elif sh.get("graphic_kind") == "chart":
+                ch = sh.get("chart") or {}
+                ser_txt = "; ".join("%s: %s" % (x.get("name") or "series", short_text(str(x.get("values") or x.get("y_values") or []), 160))
+                                    for x in (ch.get("series") or [])[:4])
+                lines.append("- id=%s **native chart** [%s] part=`%s` types=%s title=%r series=[%s]" % (
+                    sh.get("id"), gs, sh.get("chart_part"), ch.get("chart_types"), ch.get("title"), ser_txt))
             elif sh.get("shape_kind") in ("sp", "textbox"):
                 txt = short_text(sh.get("text", ""), 900) if sh.get("text") else "(decorative/empty)"
                 lines.append("- id=%s %s%s%s [%s]: %s" % (sh.get("id"), role, key, src, gs, txt))

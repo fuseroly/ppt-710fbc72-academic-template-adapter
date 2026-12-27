@@ -43,6 +43,8 @@ def detect_kind(path: str) -> str:
             head = fh.read(16)
     except OSError:
         return "unreadable"
+    if ext in (".pptm", ".ppsm", ".potm", ".ppam", ".ppt", ".docm", ".dotm", ".xlsm", ".xlsb"):
+        return "office_legacy_or_macro"
     if head.startswith(b"%PDF-"):
         return "pdf"
     if head.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -217,23 +219,30 @@ def _extract_docx(path: str) -> str:
 
 
 def _extract_pptx_text(path: str) -> str:
+    from pptkit_audit import audit_pptx
+    audit = audit_pptx(path, include_fonts=False)
     lines: List[str] = []
-    with zipfile.ZipFile(path) as z:
-        names = sorted((n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
-                       key=lambda x: int(re.search(r"(\d+)\.xml$", x).group(1)))
-        for i, name in enumerate(names, 1):
-            root = ET.fromstring(z.read(name))
-            texts = [t.text or "" for t in root.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}t")]
-            lines.append("===== SLIDE %d =====" % i)
-            lines.append("\n".join(x for x in texts if x.strip()))
-            notes_name = "ppt/notesSlides/notesSlide%d.xml" % i
-            if notes_name in z.namelist():
-                nroot = ET.fromstring(z.read(notes_name))
-                nt = [t.text or "" for t in nroot.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}t")]
-                if nt:
-                    lines.append("----- NOTES %d -----" % i)
-                    lines.append("\n".join(x for x in nt if x.strip()))
-            lines.append("")
+    for slide in audit.get("slides") or []:
+        num = slide.get("number", len(lines) + 1)
+        lines.append("===== SLIDE %s =====" % num)
+        texts: List[str] = []
+        title = str(slide.get("title") or "").strip()
+        if title:
+            texts.append(title)
+        body = str(slide.get("body_text") or "").strip()
+        if body:
+            texts.append(body)
+        if not texts:
+            for sh in slide.get("shapes") or []:
+                txt = str(sh.get("text") or "").strip()
+                if txt and txt not in texts:
+                    texts.append(txt)
+        lines.append("\n".join(texts))
+        notes = str(slide.get("notes") or "").strip()
+        if notes:
+            lines.append("----- NOTES %s -----" % num)
+            lines.append(notes)
+        lines.append("")
     return "\n".join(lines).strip() + "\n"
 
 
@@ -281,7 +290,10 @@ def _pdf_extract(path: str, out_dir: str) -> Dict[str, Any]:
     full_images: List[str] = []
     # PyMuPDF text plus embedded images when available.
     try:
-        fitz = importlib.import_module("fitz")
+        try:
+            fitz = importlib.import_module("fitz")
+        except Exception:
+            fitz = importlib.import_module("pymupdf")
         doc = fitz.open(path)
         method = "PyMuPDF"
         img_dir = ensure_dir(os.path.join(out_dir, "images"))

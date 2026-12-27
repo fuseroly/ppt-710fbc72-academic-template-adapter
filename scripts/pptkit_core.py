@@ -56,7 +56,7 @@ CT_XML = "application/xml"
 
 EMU_PER_INCH = 914400
 EMU_PER_POINT = 12700
-PPTKIT_VERSION = "1.0.0"
+PPTKIT_VERSION = "1.1.0"
 PPTKIT_SKILL_NAME = "slide-evidence-adapter"
 
 
@@ -562,7 +562,7 @@ def ensure_default_content_type(pkg: Package, extension: str, content_type: str)
 
 def image_info(data: bytes) -> Optional[Dict[str, Any]]:
     """Identify PNG/JPEG/GIF/BMP and return pixel dimensions and MIME type."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 24:
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 26:
         w, h = struct.unpack(">II", data[16:24])
         bit_depth, color_type = data[24], data[25]
         return {"format": "png", "ext": "png", "mime": "image/png", "width": w, "height": h,

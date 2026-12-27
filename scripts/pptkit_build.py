@@ -831,7 +831,9 @@ class DeckBuilder:
         auto_numbers = _as_bool(slide.get("slide_number"), _as_bool(self.spec.get("slide_numbers"), True))
         if layout.get("suggested_role") == "cover" and "slide_number" not in slide:
             auto_numbers = _as_bool(self.spec.get("cover_slide_number"), False)
-        footer_enabled = _as_bool(slide.get("footer"), None) is not False and bool(self.spec.get("footer"))
+        slide_footer = slide.get("footer")
+        footer_enabled = (_as_bool(slide_footer, None) is not False and
+                          ((isinstance(slide_footer, str) and bool(slide_footer.strip())) or bool(self.spec.get("footer"))))
         for ph in layout.get("placeholders", []):
             ptype = ph.get("type")
             key = str(ph.get("key"))
@@ -840,7 +842,14 @@ class DeckBuilder:
             if key not in fill_map or fill_map[key] is None:
                 continue
             value = fill_map[key]
-            geom = ph.get("geom") or {}
+            ph_geom = ph.get("geom") or {}
+            # Audit geometry is reported in inches as x_in/y_in/w_in/h_in;
+            # the picture/table/shape helpers consume x/y/w/h in inches.
+            if all(ph_geom.get(k + "_in") is not None for k in ("x", "y", "w", "h")):
+                geom = {"x": ph_geom["x_in"], "y": ph_geom["y_in"],
+                        "w": ph_geom["w_in"], "h": ph_geom["h_in"]}
+            else:
+                geom = {}
             if isinstance(value, dict) and any(k in value for k in ("pictures", "images")):
                 pics_val = value.get("pictures", value.get("images"))
                 pics = pics_val if isinstance(pics_val, list) else [pics_val]
@@ -885,7 +894,7 @@ class DeckBuilder:
                                                                 "color": self.spec.get("slide_number_color") or "tx2"},
                                                          theme_colors=theme_colors))
             elif ptype == "ftr" and footer_enabled:
-                footer_text = slide.get("footer") if isinstance(slide.get("footer"), str) else str(self.spec.get("footer"))
+                footer_text = slide_footer if isinstance(slide_footer, str) and slide_footer.strip() else str(self.spec.get("footer") or "")
                 sp_tree.append(_make_special_placeholder(ctx, ph, idx, "footer", footer_text,
                                                          style={"size": _num(self.spec.get("footer_size_pt")) or 10.0,
                                                                 "color": self.spec.get("footer_color") or "tx2"},
@@ -1236,6 +1245,9 @@ class DeckBuilder:
             cell = {"x": area["x"] + c * (cw + gap), "y": area["y"] + r * (ch + gap), "w": cw, "h": ch}
             ps = dict(item) if isinstance(item, dict) else {"source": item}
             ps.setdefault("fit", spec.get("fit", "contain"))
+            for inherited_key in ("alt", "figure_ref", "figure_label", "label", "halign", "valign"):
+                if inherited_key in spec and inherited_key not in ps and spec[inherited_key] is not None:
+                    ps[inherited_key] = spec[inherited_key]
             rec = self._make_picture(root, sp_tree, ps, cell, next_id(), alloc_rid, idx, actions, figures)
             if rec is None:
                 self._add_unavailable_shape(root, sp_tree, cell, str(ps.get("alt") or ps.get("label") or ps.get("source") or "image"), next_id(), slide_index=idx)

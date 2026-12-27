@@ -102,6 +102,8 @@ Formatting on a fill-level object (`size`,`color`,`bold`, …) is inherited by r
 
 Only the first picture fits a single placeholder; extras are warned. Effective placeholder geometry is the container. PNG/JPEG/GIF/BMP raster bytes are detected by signature. SVG/PDF/EMF must first be rendered/converted to PNG/JPEG with a real tool.
 
+**Source-asset preparation commands.** `pptkit pdf-pages --pdf PAPER.pdf --out WORK/pages --dpi 150` rasterizes the real paper into `page-01.png`, … using installed PyMuPDF/pypdfium2/poppler/mutool/Ghostscript (or use the harness pdf-render-tool). `pptkit assets --pptx DRAFT.pptx --out WORK/assets/draft` exports embedded media unchanged with `assets_index.json` provenance (source media part, hash, dimensions, slides/shapes using it). `pptkit crop-image --input page-05.png --out figure.png --box x0,y0,x1,y1 [--trim-white] [--pad PIXELS]` crops a rendered paper page to a clean PNG; normalized page fractions are default, `--pixels` uses source pixels, and an optional `--manifest` records exact crop geometry/hashes. The crop command is stdlib-only for non-interlaced 8/16-bit PNG and falls back to Pillow for JPEG/exotic PNG when available. Always inspect the result for unclipped axes/labels/legend, and cite the original source locator in `figure_ref`.
+
 ### 3.3 Table in a table placeholder
 
 If the layout placeholder type is `tbl`, `{"table": {...}}` inserts a native `<p:graphicFrame><a:tbl>`. For a non-table placeholder the builder warns and places an explicit native table in the inherited box without pretending it filled the placeholder. Table schema is in §4.3.

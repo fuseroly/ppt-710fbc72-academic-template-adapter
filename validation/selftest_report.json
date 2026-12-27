@@ -1,0 +1,57 @@
+{
+  "schema": "pptkit.selftest.v1",
+  "generated_at_utc": "2026-12-27T09:35:25Z",
+  "skill": "slide-evidence-adapter",
+  "version": "1.1.0",
+  "synthetic_only": true,
+  "not_official_score": true,
+  "template_input_sha256": "927aa2ddd7385264aa3f2fbc3a2bf6b9271d5c65124ac8de077cfe98219ab17d",
+  "pptx_sha256": "a79b14d38a5f50ba83217a8e19e7a4e583b937c851126de3013fdd24c0cce9d0",
+  "render_requested": true,
+  "render_state": "rendered_pdf_and_png",
+  "lint": {
+    "status": "pass",
+    "errors": 0,
+    "warnings": 2
+  },
+  "template_preservation": {
+    "preserved": 25,
+    "total": 25
+  },
+  "result_status": "completed",
+  "render_provenance_bound": true,
+  "evidence": {
+    "index_available": true,
+    "slides": 3,
+    "rows": 3,
+    "status_counts": {
+      "verified_quote_in_document": 3
+    },
+    "mapped_rows": 3,
+    "verified_rows": 3,
+    "declared_only_rows": 0,
+    "unsupported_rows": 0,
+    "hard_problem_rows": 0,
+    "hard_problem_statuses": [
+      "evidence_index_missing",
+      "incomplete",
+      "quote_mismatch",
+      "source_missing",
+      "unsupported",
+      "visual_source_missing"
+    ]
+  },
+  "negative_evidence_status": "partial",
+  "checks": {
+    "template_parts_preserved": true,
+    "slide_count_matches_case": true,
+    "notes_complete": true,
+    "lint_no_errors": true,
+    "evidence_all_verified": true,
+    "negative_quote_rejected": true,
+    "honest_status_gate": true
+  },
+  "passed": true,
+  "work_dir": null,
+  "publication_note": "Sanitized copy of machine-generated author-local synthetic self-test report; no official case data or score."
+}

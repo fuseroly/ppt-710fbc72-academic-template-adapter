@@ -96,7 +96,10 @@ def _pdf_with_poppler(pdf: str) -> Optional[Dict[str, Any]]:
 
 def _pdf_with_fitz(pdf: str) -> Optional[Dict[str, Any]]:
     try:
-        fitz = importlib.import_module("fitz")
+        try:
+            fitz = importlib.import_module("fitz")
+        except Exception:
+            fitz = importlib.import_module("pymupdf")
     except Exception:
         return None
     try:
@@ -264,7 +267,10 @@ def verify_render(pptx: str, audit: Dict[str, Any], pdf: str, png_dir: str, lang
             warnings.append("No PNG previews found in " + png_dir)
     else:
         warnings.append("PNG preview directory missing: " + str(png_dir))
-    pdf_struct_ok = bool(pdf_out.get("available") and pdf_out.get("pages_match") is not False and pdf_out.get("aspect_ratio_match") is not False)
+    # Full structural verification requires an actual page count and aspect
+    # check.  Header bytes or unreadable page count alone are not sufficient.
+    pdf_struct_ok = bool(pdf_out.get("available") and pdf_out.get("pages") is not None and
+                         pdf_out.get("pages_match") is True and pdf_out.get("aspect_ratio_match") is True)
     png_ok = bool(png_out.get("available") and png_out.get("count_match") and not any("blank-page" in w for w in warnings))
     if pdf_struct_ok and png_ok:
         status = "verified_pptx_pdf_png"

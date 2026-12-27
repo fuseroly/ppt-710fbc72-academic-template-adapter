@@ -2,7 +2,48 @@
 
 > **Not an official score or benchmark.** The Playground CLI download contained no fixed original cases, datasets, starter templates, or `environment/resources.yaml`; only `task.md`, `challenge.json`, and an empty `config.json` were available. Everything below was produced from explicitly synthetic fixtures on the authoring Windows machine to test the Skill implementation. It does not claim results on hidden cases or future score. The platform's three-case comparison is authoritative.
 
-Date: 2026-12-19 (Asia/Shanghai) · authoring Python 3.12.14 for the full render runs, plus independent Python 3.15.2 stdlib-only build/lint check.
+Initial validation: 2026-12-19 · v1.1 final hardening: 2026-12-27 (Asia/Shanghai) · authoring Python 3.12.14 for full render runs, plus independent Python 3.15.2 stdlib-only checks (including `python -S` with no site packages).
+
+## 0. v1.1 final hardening evidence (2026-12-27)
+
+The final optimization was driven by two independent read-only reviews: one code/runtime defect audit and one rubric/gap review. Changes target real execution success, verifiable provenance, and evidence accuracy rather than cosmetic claims.
+
+### 0.1 Runnable shipped self-test
+
+`pptkit self-test --template SOME_REAL_TEMPLATE.pptx [--render]` now constructs a temporary **synthetic** case/source/spec from the audited template, fills real layouts/placeholders/notes/evidence, and asserts core invariants. It is stdlib-only and uses any user-supplied `.pptx` template.
+
+- **No-site-packages run:** system Python 3.15 `-S` (no Pillow/pptx/lxml/pypdf/fitz/pypdfium2) on the themed 4:3 template: **7/7 checks passed** (template parts preserved, 3-slide case-count match, 3/3 notes, lint 0 errors, 3/3 evidence verified, fabricated quote rejected as `partial`, honest `partial` when no render existed).
+- **Full render run:** Python 3.12 with local PowerPoint COM + pypdfium2: same **7/7 checks passed**, `result_status=completed`, `render_provenance_bound=true`, lint errors 0 (2 conservative Aptos font-registry warnings), **25/25** template parts preserved, **3/3** quotes `verified_quote_in_document`, deliberately false quote produced `partial` with `quote_mismatch`.
+- Machine report shipped as `validation/selftest_report.json`; work path field removed while generator/tool hashes remain actual. This is still synthetic smoke evidence, not an official case score.
+
+### 0.2 Provenance and evidence negative-gate regressions
+
+All checks executed locally on copies of the synthetic end-to-end run:
+
+| Scenario | Finalizer result | Gate that fired |
+|---|---|---|
+| Untampered synthetic baseline | `completed` | All build/render/evidence gates pass |
+| Flip bytes in one rendered PNG | `partial` | `render_provenance_bound=false`, `png_sha256_matches_manifest` failed |
+| Rebuild PPTX with changed title, keep stale PDF/PNG | `partial` | `render_provenance_bound=false`, `manifest_input_matches_pptx` failed |
+| Remove build manifest | `partial` | build manifest missing/mismatched final PPTX hash |
+| Change one declared quote to absent sentence | `partial` | evidence `quote_mismatch` hard problem |
+| Case says 99 slides, deck/spec says 5 | `partial` | lint `slide_count_mismatch` using authoritative case constraint |
+| Case declares different template file than built target | `partial` | `template_constraint_check.matches_build_manifest=false` |
+| Register hash-bound external harness exports on unchanged outputs | `completed` | `provenance_kind=external_declared` explicitly recorded in limitations |
+
+Evidence normalizer regression confirmed sign/operator semantics: `−0.27` ≠ `0.27`, `p < 0.05` ≠ `p > 0.05`; letter hyphenation `treat-\nment` matches `treatment`; structured `{"estimate":0.27,"unit":"arbitrary units"}` checks scalar leaves rather than JSON keys. A legitimate quote whose tokens all occur but extraction reorders them (two-column layout) is marked `quote_reordered_or_noncontiguous` for manual review rather than fact-verified or falsely called a missing fact.
+
+### 0.3 Source-asset pipeline and code-review fixes
+
+- `assets` on the 3-slide synthetic draft exported its original embedded PNG (`1600×720`, 12,785 bytes) and mapped it to slide 2 shape provenance.
+- `pdf-pages` rasterized the actual 5-page rendered PDF at 150 dpi using pypdfium2 → `page-01.png … page-05.png`.
+- `crop-image` on `page-03.png` (`1500×1125`) with normalized box + white-margin trim + 4 px pad ran under `python -S` where **Pillow was not discoverable**: decoder `stdlib-png`, output `745×408`; crop record bound input/output hashes and box. Inspected crop contained the full synthetic axes/legend without page margins.
+- Pure-stdlib PNG RGB decode matched Pillow byte-for-byte on four real rendered/asset PNGs at 1200×900, 1200×675, 900×1100 and 760×960; encode→decode round-trip was pixel-exact.
+- Native chart audit regression recovered chart type `barChart`, two series (`Control`, `Treatment`) and cached values/categories (`A/B/C`; `1.2/2.3/3.4`; `2.1/3.5/4.8`).
+- Fixed concrete review findings: picture/table placeholder fill geometry `KeyError` (now regression tested with real `Picture with Caption` picture placeholder and a `tbl` placeholder: 1 picture + 1 native table, lint pass); per-slide footer-only string now honored; picture-grid top-level `alt`/`figure_ref`/alignment inherit; authoritative case count/time/language/template reconciliation; alias→filename output-contract mappings and `/app/output/` path normalization; title fallback recognized semantically; truncated PNG probing safe; macro/legacy office extensions detected before ZIP sniffing; draft media extension derived from actual bytes; PPTX text extraction follows presentation slide/notes order.
+- `scaffold` regression: 5-slide request produced legal layouts (`Title Slide`, `Title and Content`, `Title Only`), exact keys, 240 s allocation, title-only figure starter; lint caught all unfilled `[[TODO...]]` markers and missing placeholder image instead of letting skeleton pass.
+
+The original v1.0 evidence below is retained as historical authoring record; where its file count/check list differs, the v1.1 sections above and final source take precedence.
 
 ## 1. End-to-end synthetic case A — themed 4:3 template, notes-master fallback
 

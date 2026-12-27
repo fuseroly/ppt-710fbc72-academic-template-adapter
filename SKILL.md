@@ -32,7 +32,7 @@ python3 "$KIT" --help
 mkdir -p /app/work /app/output
 ```
 
-Core commands: `discover`, `extract`, `inspect`, `build`, `lint`, `render`, `verify`, `finalize`.
+Core commands: `discover`, `extract`, `inspect`, `assets`, `pdf-pages`, `crop-image`, `scaffold`, `build`, `lint`, `render`, `verify`, `finalize`.
 
 Read [references/deck-spec.md](references/deck-spec.md) before authoring a non-trivial spec, [references/workflow-and-qa.md](references/workflow-and-qa.md) for the decision playbook and error handling, and [references/ooxml-contract.md](references/ooxml-contract.md) for the structural guarantees. A marked synthetic input/call/output example is in `examples/`.
 
@@ -54,6 +54,26 @@ Read `/app/work/discovery.md`, `/input/case.json` and `/input/task.md` directly.
 Write down the binding constraints in `/app/work/constraints.md`: case id, output filenames/fields, required slide count, talk duration, audience, language, template/draft paths, source files. Any extra required result fields go in the spec's `result_extras`.
 
 `extract` writes page/section text under `/app/work/extracted/` and an `evidence_index.json`. Read those extracted files. If it reports `extractor_unavailable`, `empty_text_layer`, few characters, or scanned pages, use the harness-provided PDF-text/PDF-render/OCR/vision tools on the original PDF. Do not guess from a caption or abstract. For actual scientific figures, render/inspect the relevant PDF page and save the real figure region as PNG/JPEG under `/app/work/assets/`; record the page/figure locator. Never redraw or fabricate a scientific chart without its underlying data.
+
+**Turn real source assets into clean files without extra packages:**
+
+```bash
+# 1) Embedded raster media already inside a supplied draft/template:
+python3 "$KIT" assets --pptx /input/starting_deck.pptx --out /app/work/assets/draft
+# -> files + assets_index.json: source part, pixel size, hash, shapes/slides using each image
+
+# 2) Render the real paper PDF to page PNGs (or use the harness pdf-render-tool):
+python3 "$KIT" pdf-pages --pdf /input/paper.pdf --out /app/work/pages --dpi 150 \
+  --manifest /app/work/pages_manifest.json
+
+# 3) Crop a figure from the actual rendered page (page-05.png -> fig2.png):
+python3 "$KIT" crop-image --input /app/work/pages/page-05.png \
+  --out /app/work/assets/fig2.png \
+  --box 0.08,0.12,0.92,0.58 --trim-white --pad 4 \
+  --manifest /app/work/assets/fig2.crop.json
+```
+
+`--box x0,y0,x1,y1` uses normalized fractions of the rendered page by default (or source pixel coordinates with `--pixels`). Cropping and white-margin trimming are pure Python stdlib for non-interlaced 8/16-bit PNG (pixel-exact tested); JPEG/other formats use Pillow only if installed. Inspect the cropped PNG: keep all axes, labels, units, legend, and panel identifiers; do not accidentally cut them. In the slide picture's `figure_ref`, cite the actual paper PDF/page/figure—not merely the temporary crop file. Draft media are original bytes and may be stale; cross-check every one against the paper before reuse. Never treat a whole-page screenshot as a journal figure unless the task explicitly asks for it.
 
 ### 2. Audit template and starting deck
 
@@ -106,9 +126,20 @@ Every slide gets:
 
 Use `basis: "direct"` for stated facts/quotes/values, `"synthesis"` for a cross-page conclusion with underlying refs, `"visual_asset"` for a figure image. For figures/tables also attach the locator in `figure_ref` on the picture or grid item. Never cite a figure that does not exist in the actual material; if a useful asset is illustrative rather than from the paper, label that explicitly in uncertainty.
 
+**Finalize actually checks these references.** It resolves each `source` against the input inventory produced by `extract`, reads the extracted document/page text, normalizes ligatures/whitespace/letter-hyphenation, and tests the supplied `quote` (or scalar leaves of `value`) as an exact token sequence while preserving numeric signs, decimals, percent and comparison operators (`−0.27` ≠ `0.27`, `p < 0.05` ≠ `p > 0.05`). If the locator includes a page number and per-page text exists, it checks that cited page. Evidence rows receive transparent statuses such as `verified_quote_on_cited_page`, `verified_quote_in_document`, `located_no_quote`, `source_unparsed`, `quote_on_different_page`, `quote_mismatch`, `source_missing`, or `visual_source_located`. `source_missing`, `quote_mismatch`, incomplete refs, or missing evidence index prevent `completed`; source-located/unparsed rows are declared-only, not falsely called quote-verified. If a quote fails, correct the exact wording/value or page from the actual source—never weaken the checker. A page-number mismatch may reflect printed vs PDF indexing or an incorrect locator; inspect and update `locator`/quote.
+
 ### 4. Author the deck spec and build
 
 Copy `/skills/weekly-skill/examples/example_deck_spec.json` as a schema reminder only; replace everything with case content. Put the authored spec at `/app/work/deck_spec.json`. Full field reference: `references/deck-spec.md`.
+
+Optional authoring accelerator after inspecting the template/constraints:
+
+```bash
+python3 "$KIT" scaffold --template /input/target_template.pptx \
+  --case /input/case.json --out /app/work/deck_spec.json
+```
+
+`scaffold` chooses real audited layouts, exact placeholder keys, requested slide count/timing skeleton and safe content slots. It **fabricates no content**: every slot is marked `[[TODO: ...]]`, figures/refs are placeholders, and lint fails `unfilled_scaffold_marker` until replaced with actual evidence-backed titles, bullets, notes, images and locators. Use it to remove mechanical layout/key/timing work, not as a ready answer.
 
 Minimal shape:
 
@@ -183,7 +214,16 @@ python3 "$KIT" render \
   --work-dir /app/work/render_work --dpi 120
 ```
 
-`render` prefers LibreOffice headless on Linux, attempts installed Microsoft PowerPoint COM on Windows, records stdout/stderr/hashes/renderer version, then rasterizes the actual PDF with any available PyMuPDF/pypdfium2/poppler/mutool/Ghostscript backend. If no renderer/rasterizer is available here, use the harness `office-renderer`/`pdf-render-tool` on the **exact built PPTX** to produce `/app/output/presentation.pdf` and `/app/output/previews/slide-01.png`, `slide-02.png`, …; then run:
+`render` prefers LibreOffice headless on Linux, attempts installed Microsoft PowerPoint COM on Windows, records stdout/stderr/hashes/renderer version, then rasterizes the actual PDF with any available PyMuPDF/pypdfium2/poppler/mutool/Ghostscript backend. If no renderer/rasterizer is available here, use the harness `office-renderer`/`pdf-render-tool` on the **exact built PPTX** to produce `/app/output/presentation.pdf` and `/app/output/previews/slide-01.png`, `slide-02.png`, …. Before verification/finalization, hash-bind those harness outputs to the exact final PPTX:
+
+```bash
+python3 "$KIT" register-render --pptx /app/output/presentation.pptx \
+  --pdf /app/output/presentation.pdf --png-dir /app/output/previews \
+  --manifest /app/work/render_manifest.json \
+  --backend harness-office-renderer --notes "PDF/PNG generated from the final built PPTX by harness tool"
+```
+
+`register-render` records your declared external renderer and SHA-256 binds the PPTX, PDF and every PNG; the final result explicitly labels that backend as externally declared rather than observed by pptkit. Then run:
 
 ```bash
 python3 "$KIT" verify --pptx /app/output/presentation.pptx \
@@ -212,7 +252,7 @@ This writes:
 - `/app/output/qa_report.json`: full lint + render verification.
 - `/app/output/change_log.md`: operations and reproduction commands.
 
-Inspect `result.json`: `status` is `completed` only with zero lint errors and `verified_pptx_pdf_png`; otherwise it is honestly `partial`/`failed`. Read `contract_check`: if the case declares extra required fields, add them to `result_extras` in the spec and rerun `finalize`; if it declares other filenames, create the exact artifact at `/app/output/<required>` and pass its path with `--pptx/--pdf/--png-dir`. Case `case_id` must never be generic or omitted. Do not add credentials/tokens to outputs.
+Inspect `result.json`: `status` is `completed` only with zero lint errors, `verified_pptx_pdf_png`, and `render_provenance_bound=true` (the render manifest's PPTX/PDF/PNG hashes match the final files); otherwise it is honestly `partial`/`failed`. If you rebuild or replace any output file, rerender or re-register and rerun `finalize`—stale exports cannot complete. Read `contract_check`: if the case declares extra required fields, add them to `result_extras` in the spec and rerun `finalize`; if it declares other filenames, create the exact artifact at `/app/output/<required>` and pass its path with `--pptx/--pdf/--png-dir`. Case `case_id` must never be generic or omitted. Do not add credentials/tokens to outputs.
 
 ## Failure playbook (summary)
 
@@ -227,6 +267,9 @@ Inspect `result.json`: `status` is `completed` only with zero lint errors and `v
 | LibreOffice/PPT export fails | Try harness office tool; if PDF exists but PNG doesn't, use PDF render tool. If still absent, `partial` and include log excerpt. |
 | Ambiguous draft vs template | Confirm from case/task and audits. Use target template as package; draft only as evidence of existing content. |
 | No source refs / wrong timing | Fill every slide's refs and allocate durations to target before delivering. |
+| Stale PDF/PNG after rebuild or replaced output | Re-run `render` on the final PPTX (or `register-render` for harness outputs), then `finalize`; hash mismatch otherwise forces `partial`. |
+| Quote/value fails evidence check | Read the actual extracted source page, correct exact wording/value/sign/operator/locator or mark uncertainty; do not alter the verifier or omit `extract`. |
+| Scaffold TODO markers remain | Replace every `[[TODO...]]` with real authored content/asset/locator; lint rejects them. |
 
 ## Submission packaging characteristics
 

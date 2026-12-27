@@ -77,10 +77,10 @@ Skill 接受任意符合 Runtime contract 的正式案例；**不依赖**本仓�
 ### 2.3 关键流程与技术创新
 
 **A. 模板原生、零第三方运行时依赖的 OOXML 适配层**  
-核心仅用 Python 标准库 `zipfile`/`xml.etree.ElementTree`/关系解析等（目标 Python ≥3.10）。`build` 复制目标模板包，只移除旧 slides/notesSlides 并保留原始 masters/layouts/themes/notes-master 的字节；在真实 layout 上创建新 slide 部件、rels、content types、presentation sldIdLst 关系。文本占位符只写 `<p:ph>`、不写显式 `<a:xfrm>`，所以几何/样式继承是可查事实，不是换皮。模板没有 notes master 时使用随包提供的**完整 Office 验证骨架**和专用 notes theme part（作者实测不完整的精简骨架会被桌面 PowerPoint 拒绝，因此专门修复并回归）。这使最小化评测容器即使没有 `python-pptx`/`lxml`/`pip` 也能实际产出可编辑 deck。
+核心仅用 Python 标准库 `zipfile`/`xml.etree.ElementTree`/关系解析等（目标 Python ≥3.10）。`build` 复制目标模板包，只移除旧 slides/notesSlides 并保留原始 masters/layouts/themes/notes-master 的字节；在真实 layout 上创建新 slide 部件、rels、content types、presentation sldIdLst 关系。文本占位符只写 `<p:ph>`、不写显式 `<a:xfrm>`，所以几何/样式继承是可查事实，不是换皮。模板没有 notes master 时使用随包提供的**完整 Office 验证骨架**和专用 notes theme part（作者实测不完整的精简骨架会被桌面 PowerPoint 拒绝，因此专门修复并回归）。这使最小化评测容器即使没有 `python-pptx`/`lxml`/`pip` 也能实际产出可编辑 deck。v1.1 进一步提供纯标准库 PNG 解码/裁切/白边修剪、草稿内嵌媒体导出与论文 PDF 逐页渲染命令，并审计草稿原生图表类型/系列/缓存值；真实修复了图片/表格占位符直接填充几何不匹配的 `KeyError`，新增专项回归覆盖 1 图 + 1 原生表格真实占位符填充。
 
 **B. 证据→页面的映射模型，而非“文字转 PPT”**  
-Spec 将每页分开记录：`layout`、`role`、`claim`、`time_seconds`、`notes`、`source_refs`、`uncertainty`、`edit_actions`，以及 `fill`/`shapes` 的排版对象。每页强制真实来源与 locator；引用数值保留 `quote`/`value`；图可带 `figure_ref`。`finalize` 生成 JSON+CSV 双格式证据映射，并把实际构建的 layout/master/placeholder id、图媒尺寸/裁切、说明写入 `result.json`。不可核验的声明标 `uncertain`，无来源标 `unsupported`，不编造。
+Spec 将每页分开记录：`layout`、`role`、`claim`、`time_seconds`、`notes`、`source_refs`、`uncertainty`、`edit_actions`，以及 `fill`/`shapes` 的排版对象。每页强制真实来源与 locator；引用数值保留 `quote`/`value`；图可带 `figure_ref`。`finalize` 生成 JSON+CSV 双格式证据映射，并把实际构建的 layout/master/placeholder id、图媒尺寸/裁切、说明写入 `result.json`。**v1.1 起证据会被真正核验**：解析 source 到输入清单、读取抽取文本、检查精确 quote 或结构化 value 标量叶值的规范化 token 包含（保留负号/小数/百分号/比较运算符，`−0.27≠0.27`、`p<0.05≠p>0.05`），并核对可解析的引用页；逐行输出 `verified_quote_on_cited_page`、`verified_quote_in_document`、`located_no_quote`、`source_unparsed`、`quote_mismatch`、`source_missing` 等透明状态。缺失/错误证据会阻止 `completed`，不再仅因 source/locator 非空就标 `mapped`。
 
 **C. 可解释的版式约束与可编辑图表策略**  
 - 继承占位符采用真实 `<p:ph>` 几何；主题字体/颜色不重写；支持显式字号/颜色/段落间距阶梯，有 10 pt 硬下限、正文/标题/表格可读性提醒。
@@ -88,7 +88,7 @@ Spec 将每页分开记录：`layout`、`role`、`claim`、`time_seconds`、`not
 - 自动页脚/页码使用真实 `<a:fld type="slidenum">` 与模板 footer/number 占位符；封面默认不显示页码；全册由同一规则批处理。
 
 **D. “结构—可读—证据—导出”四层自动 QA + 人工式视觉检查闭环**  
-`lint` 检查包完整性、模板字节保留、页数、标题/讲稿/引用、时间总和、占位符继承、文本框/表格溢出估算、边界与重叠、图片长宽比、自定义填充对比度、图注定位。失败码给出可操作原因。`render` 尝试真实 LibreOffice→PDF 或 PowerPoint COM→PDF，再用可用 PDF 栅格器产出逐页 PNG；`verify` 检查 PDF 页数/页面比例、归一化标题文本逐页命中、PDF 嵌入字体名、PNG 数量/分辨率/非空白启发式。`finalize` 重新审计最终文件，不信任陈旧 manifest；只有零 lint 错误且 `verified_pptx_pdf_png` 才标 `completed`，否则 `partial`/`failed` 并写具体限制。Skill 同时要求实际查看 PNG 修复溢出/遮挡/裁切，记录字体替代与渲染器日志。
+`lint` 检查包完整性、模板字节保留、页数、标题/讲稿/引用、时间总和、占位符继承、文本框/表格溢出估算、边界与重叠、图片长宽比、自定义填充对比度、图注定位、未替换 scaffold 标记。失败码给出可操作原因。`render` 尝试真实 LibreOffice→PDF 或 PowerPoint COM→PDF，再用可用 PDF 栅格器产出逐页 PNG；`verify` 必须取得真实 PDF 页数，检查页数/页面比例、归一化标题逐页命中、PDF 嵌入字体名、PNG 数量/分辨率/非空白启发式。`finalize` 重新审计最终文件，不信任陈旧 manifest，并把权威 `case.json` 的页数/时长/语言/模板 SHA 叠加到检查；`completed` 需要零 lint 错误、`verified_pptx_pdf_png`、匹配构建 manifest 与模板约束、证据索引可用且无硬问题，以及渲染 manifest 的 PPTX/PDF/PNG SHA-256 与最终文件完全一致（`render_provenance_bound=true`）。若 PDF/PNG 来自 harness 工具，须用 `register-render` 哈希绑定并透明标记 `external_declared`。任何重建后陈旧导出、篡改预览、缺失 manifest 或证据错配都会标 `partial` 并写具体限制。Skill 同时要求实际查看 PNG 修复溢出/遮挡/裁切，记录字体替代与渲染器日志。
 
 ### 2.4 可靠体验与异常处理
 
@@ -103,6 +103,9 @@ Spec 将每页分开记录：`layout`、`role`、`claim`、`time_seconds`、`not
 | LibreOffice/PowerPoint/PDF rasterizer 不可用 | 记录尝试命令、退出码和日志；改用 harness 的 office-renderer/pdf-render-tool；仍不可用就是未验证/partial，绝不虚构 PDF/PNG |
 | 旧稿有内容和旧样式 | `inspect` 审计旧稿，保留有用内容/叙事，逐条对源核验；在目标模板上重建，不继承旧模板错误 |
 | 合同字段/文件名不同 | `result.json` 保留原 `output_contract`；作者把额外字段放 `result_extras`，按合同命名最终文件并重跑 `finalize`，检查 `contract_check` 缺失项 |
+| PPTX 重建后 PDF/PNG 陈旧或被篡改 | render manifest 的 input/PDF/PNG 哈希与最终文件不一致 → `render_provenance_bound=false` → `partial`；必须重新 render 或 register-render 后再 finalize |
+| 引文/数字被误写或无来源 | EvidenceVerifier 保留符号与比较运算符核验；`quote_mismatch`/`source_missing` 等硬问题 → `partial`；多栏抽取导致 token 全在但顺序不连续时标 `quote_reordered_or_noncontiguous` 要求目视复核，不冒充已验证 |
+| 编写成本/字段名容易出错 | `scaffold` 自动生成合法版式、精确 key、页数与时间骨架，全部内容为 `[[TODO...]]` 且 lint 拒绝未替换标记；纯 `self-test` 可用任意真实模板复跑正负门禁 |
 
 ### 2.5 适用条件与诚实边界
 
@@ -158,14 +161,17 @@ Spec 将每页分开记录：`layout`、`role`、`claim`、`time_seconds`、`not
 - **纯标准库实跑**：在 `python-pptx`、`lxml`、`pypdf`、`fitz`、`pypdfium2` 均不存在的系统 Python 3.15.2 中，`build` 产生有效 5 页可编辑 deck，`lint` 0 errors。与 Python 3.12 构建的 62 个 ZIP 成员 payload/CRC 全部一致（仅运行时 zlib 压缩字节不同）。
 - **负向回归**：故意缺失 layout/placeholder、坏/缺失图片、缺标题、标题溢出、`stretch` 请求、JPEG cover 裁切等组合，产生 7 个预期 lint errors 与可读告警；坏图留在明示占位框中；JPEG cover 以 `srcRect` 各裁 25% 保持比例，审计误差 0.0；未静默成功。
 - **旧稿清理**：对原有 slides+notes 的模板重建 5 页，原 master/layout/theme/notes-master 28/28 部件保留，旧稿不残留。
+- **v1.1 自测**：`python -S pptkit.py self-test --template <真实模板> --render` 在作者环境 **7/7** 检查通过（25/25 部件保持、lint 0 errors、3/3 引文验证、伪造引文被拒 `partial`、正确运行 `completed` 且 provenance 哈希绑定）；纯 `python -S` 无 site packages 的无渲染模式同样 7/7 通过并诚实返回 `partial`。
+- **v1.1 完成门禁**：八组机器回归中，未篡改基线 `completed`；翻转 1 个 PNG 字节、重建不重渲染、删除 build manifest、改坏 1 条引文、case 页数冲突、模板文件不匹配均正确 `partial`；用 `register-render` 绑定真实外部渲染文件后 `completed` 且明确记录 `external_declared`。详见 [`validation/`](validation/) 与 [`references/validation.md`](references/validation.md)。
+- **v1.1 纯标准库源图链**：stdlib PNG 解码与 Pillow 在 4 张真实 PNG 上逐像素完全一致；在无法导入 Pillow 的 `python -S` 下完成 1500×1125 论文页图到 745×408 清洁图裁切（记录坐标/哈希）；`pdf-pages` 输出 5 页 150 dpi；`assets` 导出草稿嵌入图并关联使用页；原生图表审计恢复 2 系列×3 缓存值。 
 
 完整数字、环境、目视记录和未验证项见 [`references/validation.md`](references/validation.md)。
 
 ## 四、竞赛亮点与合规要点
 
-- **实际效果**：真实模板 bytes 保留 + 可查占位符继承；真实 PDF/PNG + 逐页文字/图像/备注/证据/变更记录；全中文、宽屏、多图表类型与原生可编辑表格均实际渲染核对。
-- **使用增益**：同一 spec→deck→exports→evidence/result 链，全册批处理；结构问题被 lint 提前定位；质量对照有可复现数据和目视证据，且明确不夸大效率结论。
-- **创新增益**：缺 pip 也可运行的纯 stdlib OOXML 适配层；证据→页面 schema；几何/字体/图表比例/对比度/时间/合同联合 QA；渲染来源与字节哈希可复算；失败可见且诚实终态。
-- **可靠体验**：清晰触发描述、一条龙 runbook、完整字段参考、异常降级表、安装零第三方依赖、视觉检查闭环、可迁移至不同模板/语言/页数。
-- **生态贡献**：规范方法文档、可复用脚本/检查器、示例 spec/输入/输出、负向测试与本地验证记录；后续可扩展更多模板/语言/渲染后端。
+- **实际效果**：真实模板 bytes 保留 + 可查占位符继承；真实 PDF/PNG + 逐页文字/图像/备注/证据/变更记录；全中文、宽屏、多种图/表与原生可编辑表格均实际渲染核对；草稿图片占位符、表格占位符直接填充经真实模板回归。
+- **使用增益**：同一 spec→deck→exports→evidence/result 链，全册批处理；`scaffold` 降低 layout/key/时间编写成本，`assets`/`pdf-pages`/`crop-image` 无需额外库即可把真实图片证据带入指定模板；结构问题由 lint 提前定位；质量对照有可复现数据和目视证据，且明确不夸大效率结论。
+- **创新增益**：缺 pip 也可运行的纯 stdlib OOXML 适配层与 PNG 编解码/源图 provenance；证据→页面 schema 且实际核验 quote/value/页号；几何/字体/图表比例/对比度/时间/合同联合 QA；构建、渲染与最终字节 SHA-256 三方绑定；失败可见且诚实终态。
+- **可靠体验**：清晰触发描述、一条龙 runbook、完整字段参考、异常降级表、安装零第三方依赖、视觉检查闭环、可迁移至不同模板/语言/页数；随包可运行 `self-test` 与机器生成报告。
+- **生态贡献**：规范方法文档、可复用脚本/检查器、示例 spec/输入/输出、负向测试、`validation/` 自测命令/原始机器报告与本地验证记录；后续可扩展更多模板/语言/渲染后端。
 - **合规**：提交包全为 UTF-8 文本，且提交暂存排除了版本控制用的 `.gitignore`；Skill 资源统一使用保守文本扩展名（`.md`/`.py`/`.json`/`.txt`，其中 notes master 骨架与 PowerShell 渲染助手也以 `.txt` 保存，运行时才物化临时脚本）。无 symlink、密码、Token、API Key、本地数据或个人隐私；无二进制 PPTX/PDF/PNG 或预制正式答案；不伪造平台分数；运行产物在 `/app/output` 动态生成。GitHub 公开仓库根即作品根目录，`GITHUB_URL.txt` 第一行指向仓库，第二行指定 `SKILL.md`。详见仓库 [`README.md`](README.md) / [`README.zh-CN.md`](README.zh-CN.md)。

@@ -69,6 +69,27 @@ Audit it with `inspect`. For each draft slide note:
 
 Never copy old slide styling or mistakes. The starting deck is an input constraint/content source, not the visual target when a separate target template exists.
 
+If the draft contains useful original charts/photos, export them without external packages:
+
+```bash
+python3 "$KIT" assets --pptx /input/starting_deck.pptx --out /app/work/assets/draft
+```
+
+`assets_index.json` maps each exported file back to its OOXML media part, original hash/dimensions, and using slide/shape IDs. Compare every extracted image with the actual paper/source before reuse; old drafts can contain obsolete numbers or figures. Template logo/background media may also be exported—do not treat them as scientific evidence.
+
+`inspect` also recognizes **native charts** in a draft (chart part, chart type, title, cached categories and series values). If a draft chart is evidence you must retain, read its cached values in the audit and rebuild equivalent readable evidence as a new native table or, if raw data are insufficient for a faithful new chart, render the old draft with the harness office tool and crop the chart region from its page preview as an explicitly labeled draft-derived visual. Do not silently drop a chart or pretend cached values were re-measured. The builder preserves the target template's existing master/layout graphics but does not manufacture a new native chart from data.
+
+For paper PDF figures, rasterize the real pages with the toolkit when a PDF backend is installed (fallback: harness PDF-render tool), then crop the figure region:
+
+```bash
+python3 "$KIT" pdf-pages --pdf /input/paper.pdf --out /app/work/pages --dpi 150 --manifest /app/work/pages_manifest.json
+python3 "$KIT" crop-image --input /app/work/pages/page-05.png \
+  --out /app/work/assets/fig2.png --box 0.07,0.12,0.94,0.61 \
+  --trim-white --pad 3 --manifest /app/work/assets/fig2.crop.json
+```
+
+Box coordinates are fractions `x0,y0,x1,y1` from the **rendered page's left/top**, not PDF points. Start with a generous region, trim near-white outer margins inside the box, inspect the PNG, then tighten only if needed. Preserve every axis, tick label, unit, legend and panel letter. The stdlib PNG path handles ordinary non-interlaced 8/16-bit PNG; use PNG output from the PDF renderer for a zero-dependency crop. JPEG/exotic formats need optional Pillow or conversion. Use the original paper locator in `figure_ref`; the temporary crop filename is an asset path, not a bibliographic source.
+
 ### 3.3 Story shapes by count/time
 
 Use the fixed number. Let `N` be required slides and `T` seconds total.
@@ -155,6 +176,7 @@ The linter estimates wrapping using character widths, font size/bold, text-frame
 ### 4.4 Figures and tables
 
 - **Source fidelity:** use original figure/table content. If extracted PDF figure has whitespace/axis labels cut, re-crop carefully or render full figure region at high DPI; never remove qualifying labels or fabricate curves. Diagram redrawing is acceptable only if clearly labeled schematic and not presented as raw data.
+- **Provenance chain for a cropped figure:** original paper/output → rendered page PNG (harness PDF-render tool) → `crop-image` with saved crop manifest/hash → copied into build manifest (`figure_ref` locator, pixel size, aspect error/crop) → evidence map row → final PDF/PNG visually compared. This chain lets a reviewer see exactly which asset was used and from where.
 - **Contain vs cover:** default `contain` for scientific plots/tables (must show all axes/legend). `cover` only for photos/backgrounds or when nonessential outer margins can crop safely; engine crops via `srcRect` instead of stretching.
 - **Multi-panel:** use `pictures` grid with columns/gap; keep captions/panel labels in alt/evidence records or separate textboxes. Ensure each panel readable at projection size; if tiny, split across allowed slides.
 - **Tables:** prefer native table for exact values. Keep column count manageable; align numbers; units in header; cite table/figure and page in slide refs. Do not convert table to uneditable screenshot unless source is inherently an image and no reliable data extraction exists—in that case embed as picture with locator and note limitation.
@@ -222,13 +244,17 @@ When a page fails, note page/cause, fix spec/layout, rebuild, lint, render again
 
 ## 7. Finalization and contract audit
 
-`finalize` re-audits the final PPTX, re-runs lint on it, verifies render artifacts freshly, and computes hashes. It marks:
+`finalize` re-audits the final PPTX, re-runs lint on it using the authoritative `case.json` constraints (requested slide count, duration, language; template SHA is checked against the build manifest), verifies render artifacts freshly, binds render-manifest hashes to the exact final PPTX/PDF/PNG bytes, and checks every evidence reference against the extracted input ledger. It marks:
 
-- `completed`: valid PPTX + zero lint errors + `verified_pptx_pdf_png` + no missing contract items;
-- `partial`: valid PPTX exists but exports/contract/some checks incomplete;
+- `completed`: valid PPTX + zero lint errors (including case constraints) + `verified_pptx_pdf_png` (actual PDF page count) + matching build manifest + template SHA consistent with case + `render_provenance_bound=true` + evidence index present with no hard source/quote problems + no missing contract items;
+- `partial`: valid PPTX exists but exports/provenance/evidence/contract/some checks incomplete. Stale PDF/PNG after rebuild, a tampered preview, a missing manifest, an unfilled scaffold marker, a wrong quote/sign/operator, or wrong template all produce `partial` with exact failed checks;
 - `failed`: no usable editable deck.
 
-It preserves original `output_contract`; `contract_check` lists required fields/files heuristically found. If declared extra result fields exist, supply them under spec `result_extras`; never leave them missing silently. If missing contract files are other names, place/copy valid final artifacts to exactly those names under `/app/output` and rerun with matching `--pptx/--pdf/--png-dir`.
+**Hash-bound render provenance.** `pptkit render` writes a manifest with the exact PPTX input hash, PDF hash/bytes and each PNG hash. If the harness `office-renderer`/`pdf-render-tool` produced the exports instead, run `pptkit register-render --pptx ... --pdf ... --png-dir ... --manifest work/render_manifest.json --backend ...` first. Registration transparently labels renderer execution as declared by the executing agent, but hashes all final files so stale/tampered outputs are detected. Rebuild → rerender/re-register → finalize.
+
+**Evidence verification gate.** `finalize` reads `work/evidence_index.json` produced by `extract`. Each text ref's `source` must resolve to a supplied input file. Normalized quote/value tokens are checked in extracted text and, when page numbers are parseable, on the cited page. Normalization keeps signs, decimals, percent and comparison operators while ignoring layout whitespace/ligature/punctuation differences; structured `value` objects are checked by scalar leaves, not JSON keys. `verified_quote_on_cited_page` / `verified_quote_in_document` are machine-verified; `located_no_quote` / `source_unparsed` are only source-located; `quote_reordered_or_noncontiguous` (all tokens present but likely column reordering) requires visual check; `quote_mismatch`, `source_missing`, `incomplete`, `visual_source_missing` are hard problems. `visual_source_located` verifies only that the visual source exists—it does not prove the figure content. A missing index or hard problem prevents `completed`. If extraction is OCR-noisy, prefer short atomic exact quotes from clean text and verify visuals; never weaken or edit the checker.
+
+`finalize` preserves original `output_contract`; `contract_check` lists required fields/files found by flexible parsing (including mappings such as alias→filename). If declared extra result fields exist, supply them under spec `result_extras`; never leave them missing silently. If missing contract files are other names, place/copy valid final artifacts to exactly those names under `/app/output` and rerun with matching `--pptx/--pdf/--png-dir`.
 
 Evidence rows count should be at least one mapped row per slide (plus figure rows). Unsupported rows indicate missing refs and result should not be called complete.
 
